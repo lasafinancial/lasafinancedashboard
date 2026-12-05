@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, BellRing, Loader2, RefreshCw } from "lucide-react";
 import { getApiUrl } from "@/config/api";
 import { useLiveData } from "@/hooks/useLiveData";
+import { EtfStrengthSection } from "@/pages/EtfScreener";
 
 type Alert = {
     id: string;
@@ -142,6 +143,66 @@ function GoldSilverSignal() {
     );
 }
 
+// Intraday: stocks more than this % above resistance in the 9:25 AM scan
+const INTRADAY_TIME = "09:25";
+const INTRADAY_ABOVE_PCT = 2;
+
+/** Stocks trading more than 2% above resistance at 9:25 AM, from the Breakout Board's snapshot of that
+ *  time (the intraday sheet's latest session). Fixed once 9:25 has passed, so it changes once a day. */
+function Intraday925() {
+    const { playbackSnapshots } = useLiveData();
+    const snaps = (playbackSnapshots || []) as { time: string; stocks: any[] }[];
+    const snap = snaps.find((x) => x.time === INTRADAY_TIME);
+    const toNum = (v: unknown) => (typeof v === "number" ? v : parseFloat(String(v ?? "").replace(/[^0-9.-]/g, "")));
+    const rows = (snap?.stocks || [])
+        .map((st: any) => {
+            const price = toNum(st.close);
+            const res = toNum(st.resistance);
+            return { symbol: String(st.symbol || ""), price, res, abovePct: res > 0 ? ((price - res) / res) * 100 : NaN, note: st.reasons || st.targetStr || "" };
+        })
+        .filter((r) => r.symbol && r.price > 0 && r.res > 0 && r.abovePct > INTRADAY_ABOVE_PCT)
+        .sort((a, b) => b.abovePct - a.abovePct);
+
+    return (
+        <section className="mt-10">
+            <h2 className="text-xl font-bold tracking-tight text-white mb-1">Intraday · 9:25 AM</h2>
+            <p className="text-[13px] text-muted-foreground/60 mb-4">
+                Stocks trading more than {INTRADAY_ABOVE_PCT}% above resistance at 9:25 AM (Breakout Board, latest session). Checked once a day.
+            </p>
+            {!snap ? (
+                <p className="text-sm text-muted-foreground py-6">The 9:25 AM scan isn't available yet. It appears after 9:25 AM on a trading day.</p>
+            ) : rows.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-6">No stocks were more than {INTRADAY_ABOVE_PCT}% above resistance at 9:25 AM.</p>
+            ) : (
+                <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0f172a]/50">
+                    <table className="w-full text-sm min-w-[640px]">
+                        <thead className="text-[11px] font-black text-white/60 uppercase tracking-widest">
+                            <tr className="border-b border-white/10">
+                                <th className="px-3 py-3 text-left">Symbol</th>
+                                <th className="px-3 py-3 text-right">Price at 9:25</th>
+                                <th className="px-3 py-3 text-right">Resistance</th>
+                                <th className="px-3 py-3 text-right">Above Res.</th>
+                                <th className="px-3 py-3 text-left">Note</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows.map((r) => (
+                                <tr key={r.symbol} className="border-b border-white/5 hover:bg-white/[0.03]">
+                                    <td className="px-3 py-2.5 font-black text-white">{r.symbol}</td>
+                                    <td className="px-3 py-2.5 text-right tabular-nums font-bold text-white">₹{fmt(r.price)}</td>
+                                    <td className="px-3 py-2.5 text-right tabular-nums text-rose-300">₹{fmt(r.res)}</td>
+                                    <td className="px-3 py-2.5 text-right tabular-nums font-bold text-emerald-300">+{r.abovePct.toFixed(2)}%</td>
+                                    <td className="px-3 py-2.5 text-xs text-muted-foreground">{r.note}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </section>
+    );
+}
+
 /** Admin-only: F&O stocks from Accumulation Scan 2.0 trading near their weekly EMA 9 / EMA 20. */
 export function AlertsScreener() {
     const { data, isLoading, isError } = useQuery<{ alerts: Alert[]; nearEmaPct: number; error?: string }>({
@@ -261,6 +322,8 @@ export function AlertsScreener() {
 
                 <NiftySignal />
                 <GoldSilverSignal />
+                <EtfStrengthSection />
+                <Intraday925 />
 
                 <p className="mt-8 pt-6 border-t border-white/5 text-[11px] text-muted-foreground/60 leading-relaxed max-w-5xl">
                     Alerts are generated algorithmically for internal review and are not a recommendation to buy, sell or hold any security.

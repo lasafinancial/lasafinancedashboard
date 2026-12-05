@@ -92,8 +92,8 @@ const screenerOptions = [
     },
     {
         path: "/screeners/etf-obv",
-        label: "ETF OBV",
-        description: "Every ETF with its weekly OBV status, weekly and daily RSI and weekly EMA 9 / EMA 20. Updated daily.",
+        label: "ETF Strength",
+        description: "Every ETF with its weekly strength, weekly and daily RSI and weekly EMA 9 / EMA 20. Updated daily.",
         icon: BarChart2,
         color: "text-violet-400",
         bgColor: "bg-violet-400/10",

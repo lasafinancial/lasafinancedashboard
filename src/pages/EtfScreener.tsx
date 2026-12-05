@@ -37,14 +37,16 @@ const formatDate = (iso: string | null) =>
 const rsiTone = (v: number | null) =>
     v === null ? "text-white/40" : v >= 70 ? "text-amber-300" : v <= 30 ? "text-sky-300" : "text-white/80";
 
-/** Every ETF with its weekly OBV status, weekly/daily RSI and weekly EMA 9/20 (Weekly-Backtest Observation tab). */
-export function EtfScreener() {
+/** Every ETF with its weekly strength, weekly/daily RSI and weekly EMA 9/20 (Weekly-Backtest Observation tab).
+ *  embedded: shown as a section inside another page (the admin Alerts page) rather than as its own page. */
+function EtfStrength({ embedded = false }: { embedded?: boolean }) {
     const { isElite, loading: authLoading } = useAuth();
     const locked = !authLoading && !isElite;
     const { stockData } = useLiveData();
     const [search, setSearch] = useState("");
     const [obvFilter, setObvFilter] = useState<ObvFilter>("all");
-    const [boOnly, setBoOnly] = useState(false);
+    // In the Alerts section the list is always weekly-breakout ETFs only
+    const [boOnly, setBoOnly] = useState(embedded);
     const [sortField, setSortField] = useState<SortField>("id");
     const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
 
@@ -123,16 +125,19 @@ export function EtfScreener() {
 
     const weekly = (data?.period ?? "weekly") === "weekly";
 
-    return (
-        <div className="min-h-screen bg-[#020617] text-foreground selection:bg-primary/30 font-sans">
-            <div className="relative container mx-auto px-4 py-8">
-                <div className="flex flex-col md:flex-row justify-between items-start mb-6 gap-4">
+    const body = (
+        <>
+                <div className={`flex flex-col md:flex-row justify-between items-start gap-4 ${embedded ? "mb-4" : "mb-6"}`}>
                     <div>
-                        <h1 className="text-3xl font-bold tracking-tight text-white mb-2">
-                            ETF <span className="text-indigo-400">OBV</span>
-                        </h1>
+                        {embedded ? (
+                            <h2 className="text-xl font-bold tracking-tight text-white mb-1">ETF Strength · Weekly Breakout</h2>
+                        ) : (
+                            <h1 className="text-3xl font-bold tracking-tight text-white mb-2">
+                                ETF <span className="text-indigo-400">Strength</span>
+                            </h1>
+                        )}
                         <p className="text-[15px] text-muted-foreground mb-2">
-                            Every ETF with its weekly OBV status, weekly &amp; daily RSI and weekly EMA 9 / EMA 20.
+                            Every ETF with its weekly strength, weekly &amp; daily RSI and weekly EMA 9 / EMA 20.
                         </p>
                         {!locked && (
                             <p className="text-[13px] text-muted-foreground/60 mb-3">
@@ -140,7 +145,7 @@ export function EtfScreener() {
                                 {data ? `${all.length} ETFs (${counts.ACCUMULATION} accumulation, ${counts.DISTRIBUTION} distribution)` : "loading"}
                             </p>
                         )}
-                        <p className="text-xs font-semibold text-amber-400/90">No Buy/Sell Recommendations</p>
+                        {!embedded && <p className="text-xs font-semibold text-amber-400/90">No Buy/Sell Recommendations</p>}
                     </div>
                     {isElite && (
                         <div className="relative w-full md:w-64 mt-2">
@@ -162,7 +167,7 @@ export function EtfScreener() {
                             <Lock className="w-8 h-8 text-primary" />
                         </div>
                         <h3 className="text-xl font-bold tracking-tight text-white mb-2">Elite Feature</h3>
-                        <p className="text-sm text-muted-foreground max-w-md leading-relaxed mb-6">The ETF OBV screener is available on the Elite plan.</p>
+                        <p className="text-sm text-muted-foreground max-w-md leading-relaxed mb-6">The ETF Strength screener is available on the Elite plan.</p>
                         <Link
                             to="/pricing"
                             className="px-6 py-2.5 rounded-full bg-primary/20 border border-primary/30 text-primary text-sm font-bold tracking-wide hover:bg-primary hover:text-white transition-colors"
@@ -194,14 +199,16 @@ export function EtfScreener() {
                                     {f === "all" ? `All (${all.length})` : `${f[0]}${f.slice(1).toLowerCase()} (${counts[f]})`}
                                 </button>
                             ))}
-                            <button
-                                onClick={() => setBoOnly(!boOnly)}
-                                className={`px-3 py-1.5 rounded-full border text-xs font-bold transition-colors ${
-                                    boOnly ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-200" : "border-white/10 bg-white/[0.03] text-white/60 hover:text-white"
-                                }`}
-                            >
-                                {weekly ? "Weekly" : "Daily"} breakout only
-                            </button>
+                            {!embedded && (
+                                <button
+                                    onClick={() => setBoOnly(!boOnly)}
+                                    className={`px-3 py-1.5 rounded-full border text-xs font-bold transition-colors ${
+                                        boOnly ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-200" : "border-white/10 bg-white/[0.03] text-white/60 hover:text-white"
+                                    }`}
+                                >
+                                    {weekly ? "Weekly" : "Daily"} breakout only
+                                </button>
+                            )}
                             <span className="text-xs text-white/40 ml-1">{rows.length} shown</span>
                         </div>
 
@@ -212,7 +219,7 @@ export function EtfScreener() {
                                         <Th f="id" right={false}>ETF</Th>
                                         <Th f="close">Close ({weekly ? "W" : "D"})</Th>
                                         <Th f="current">Current</Th>
-                                        <Th f="obvSignal" right={false}>OBV ({weekly ? "W" : "D"})</Th>
+                                        <Th f="obvSignal" right={false}>Strength</Th>
                                         <Th f="weeklyRsi">RSI (W)</Th>
                                         <Th f="dailyRsi">RSI (D)</Th>
                                         <Th f="ema9">EMA 9 (W)</Th>
@@ -270,12 +277,31 @@ export function EtfScreener() {
                     </div>
                 )}
 
+        </>
+    );
+
+    if (embedded) return <section className="mt-10">{body}</section>;
+
+    return (
+        <div className="min-h-screen bg-[#020617] text-foreground selection:bg-primary/30 font-sans">
+            <div className="relative container mx-auto px-4 py-8">
+                {body}
                 <p className="mt-8 pt-6 border-t border-white/5 text-[11px] text-muted-foreground/60 leading-relaxed max-w-5xl">
                     Screener results are generated algorithmically and are for educational and informational purposes only. They are not a recommendation to buy, sell or hold any security. Lasa Research Services (Analyst: Dheeraj Sogani), SEBI Registered Research Analyst, Reg. No. INH000030144.
                 </p>
             </div>
         </div>
     );
+}
+
+/** The ETF Strength screener page (Elite) */
+export function EtfScreener() {
+    return <EtfStrength />;
+}
+
+/** The same ETF list as a section of the admin Alerts page */
+export function EtfStrengthSection() {
+    return <EtfStrength embedded />;
 }
 
 export default EtfScreener;
