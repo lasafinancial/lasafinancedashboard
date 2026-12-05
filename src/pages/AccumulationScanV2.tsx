@@ -26,6 +26,8 @@ type StockV2 = {
     isNew: boolean;
     weeklyRsi?: number | null;
     dailyRsi?: number | null;
+    eodClose?: number | null; // latest close from the EOD 'allstocks' sheet
+    eodDate?: string | null;
 };
 type ScanV2 = { asOf: string | null; period?: "weekly" | "daily"; dates: string[]; totalStocks: number; stocks: StockV2[]; refreshedAt?: string };
 
@@ -146,6 +148,21 @@ export function AccumulationScanV2() {
             .map((s: any) => (s.symbol || "").toUpperCase().replace(/[^A-Z0-9]/g, ""))),
         [stockData]
     );
+
+    // Latest price per symbol from the EOD data the rest of the site uses: the live price during
+    // market hours, otherwise the last daily close (lasa-master), with the date it's from
+    const latestPrice = useMemo(() => {
+        const map = new Map<string, { price: number; label: string }>();
+        for (const s of (stockData || []) as any[]) {
+            const hist = (s.history || []).filter((h: any) => typeof h.price === "number" && h.price > 0);
+            const last = hist[hist.length - 1];
+            const price = typeof s.price === "number" && s.price > 0 ? s.price : last?.price;
+            if (!price) continue;
+            const label = last?.isLive ? "Live" : String(last?.date ?? "").replace(/\s*\(LIVE\)/i, "");
+            map.set((s.symbol || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), { price, label });
+        }
+        return map;
+    }, [stockData]);
 
     const stocks = useMemo(() => {
         let list = applyFilters(data?.stocks || [], activeFilters);
@@ -325,12 +342,34 @@ export function AccumulationScanV2() {
                                                 )}
                                             </div>
 
-                                            {/* Close (E) with day delta */}
+                                            {/* Weekly close (Observation tab) and the latest EOD / live price */}
                                             <div className="flex items-end justify-between gap-2 mb-3">
                                                 <div>
-                                                    <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest mb-0.5">Close</p>
+                                                    <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest mb-0.5">{weekly ? "Close (W)" : "Close"}</p>
                                                     <p className="text-xl sm:text-2xl font-black tabular-nums text-white">₹{fmt(s.close)}</p>
                                                 </div>
+                                                {(() => {
+                                                    // Live / latest daily price if the stock is in the site's list, else the EOD sheet's close
+                                                    const cur = latestPrice.get(s.id.replace(/[^A-Z0-9]/g, ""))
+                                                        ?? (s.eodClose ? { price: s.eodClose, label: s.eodDate || "EOD" } : undefined);
+                                                    if (!cur) return null;
+                                                    const chg = s.close ? ((cur.price - s.close) / s.close) * 100 : null;
+                                                    return (
+                                                        <div className="text-right">
+                                                            <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest mb-0.5">
+                                                                Current{cur.label ? ` · ${cur.label}` : ""}
+                                                            </p>
+                                                            <p className="text-base sm:text-lg font-black tabular-nums text-white/90">
+                                                                ₹{fmt(cur.price)}
+                                                                {chg !== null && (
+                                                                    <span className={`ml-1.5 text-[11px] font-bold ${chg >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                                                                        {chg >= 0 ? "+" : ""}{chg.toFixed(2)}%
+                                                                    </span>
+                                                                )}
+                                                            </p>
+                                                        </div>
+                                                    );
+                                                })()}
                                             </div>
 
                                             {/* Price line chart */}

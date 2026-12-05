@@ -18,6 +18,7 @@ export const ADMIN_SCREENER_PATHS = new Set<string>([
   "/screeners/near-resistance",    // Breakout
   "/screeners/support-reversal",   // Reversal
   "/screeners/reaction-zone",      // Reaction Zone
+  "/screeners/alerts",             // Alerts (F&O accumulation stocks near weekly EMAs)
 ]);
 
 export const isAdminScreener = (path: string) => ADMIN_SCREENER_PATHS.has(path);

@@ -91,6 +91,17 @@ const screenerOptions = [
         isPaid: isPaidScreener("/screeners/accumulation-v2")
     },
     {
+        path: "/screeners/alerts",
+        label: "Alerts",
+        description: "F&O stocks from Accumulation Scan 2.0 trading near their weekly EMA 9 or EMA 20, with the date and time of each alert.",
+        icon: Activity,
+        color: "text-rose-400",
+        bgColor: "bg-rose-400/10",
+        borderColor: "group-hover:border-rose-400/50",
+        gradient: "from-rose-400/20 to-transparent",
+        isPaid: isPaidScreener("/screeners/alerts")
+    },
+    {
         path: "/screeners/nifty-analysis",
         label: "Optics",
         description: "Nifty options analytics, derivatives sentiment, and institutional positioning structure.",

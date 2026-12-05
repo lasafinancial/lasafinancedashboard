@@ -9,6 +9,8 @@ import { google } from 'googleapis';
 import { getGoogleCredentialsHelper } from './credentialsHelper.js';
 
 const SHEET_ID = '1ZOBJbUIzlzacQXYZX8h9-Rhm_GSJIWIGbYXDFb37SgY';
+// EOD sheet with every stock's latest close ('allstocks' tab), for each tile's current price
+const ALLSTOCKS_SHEET_ID = '1uibGhhv6Zdil2aWk17fcq1U-csYUffBdQv3Relrgfog';
 const RANGE = "'Observation'!A:Z";
 
 // Field -> accepted header names (first match wins)
@@ -119,6 +121,49 @@ export function buildAccumulationV2(values) {
 // sheet is still being written and the read is marked incomplete.
 const SETTLE_MS = 20 * 1000;
 
+// Column index (0-based) -> A1 letters
+const colLetter = (i) => {
+  let s = '';
+  for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+};
+
+/** Latest EOD close per symbol from 'allstocks'. Reads the header row, then only the symbol,
+ *  close and date columns. Returns {} if anything fails; the tiles then show no current price. */
+async function readEodCloses(sheets) {
+  try {
+    let tab = 'allstocks';
+    let header;
+    try {
+      header = (await sheets.spreadsheets.values.get({ spreadsheetId: ALLSTOCKS_SHEET_ID, range: `'${tab}'!1:1` })).data.values?.[0];
+    } catch {
+      tab = 'all stocks';
+      header = (await sheets.spreadsheets.values.get({ spreadsheetId: ALLSTOCKS_SHEET_ID, range: `'${tab}'!1:1` })).data.values?.[0];
+    }
+    const h = (header || []).map((x) => str(x).toUpperCase());
+    const find = (...names) => names.map((n) => h.indexOf(n)).find((i) => i >= 0) ?? -1;
+    const idIdx = find('SYMBOL', 'ID') >= 0 ? find('SYMBOL', 'ID') : 2; // column C
+    const closeIdx = find('CLOSE_PRICE', 'LTP', 'CLOSE') >= 0 ? find('CLOSE_PRICE', 'LTP', 'CLOSE') : 4; // column E
+    const dateIdx = find('DATE');
+    const cols = [idIdx, closeIdx, ...(dateIdx >= 0 ? [dateIdx] : [])];
+    const res = await sheets.spreadsheets.values.batchGet({
+      spreadsheetId: ALLSTOCKS_SHEET_ID,
+      ranges: cols.map((i) => `'${tab}'!${colLetter(i)}2:${colLetter(i)}`),
+    });
+    const [ids = [], closes = [], dates = []] = res.data.valueRanges.map((v) => v.values || []);
+    const out = {};
+    ids.forEach((row, i) => {
+      const id = str(row?.[0]).toUpperCase();
+      const close = num(closes[i]?.[0]);
+      if (id && close) out[id] = { close, date: str(dates[i]?.[0]) || null };
+    });
+    return out;
+  } catch (e) {
+    console.warn('[accumulation-v2] EOD closes unavailable:', e.message);
+    return {};
+  }
+}
+
 async function readSheet() {
   const credentials = getGoogleCredentialsHelper();
   const auth = new google.auth.GoogleAuth({
@@ -134,48 +179,58 @@ async function readSheet() {
   const settled = first.rowCount === second.rowCount;
   // Fewer stocks than a copy already known to be good: treat as a partial read too
   const shrunk = cached?.complete && second.totalStocks < cached.totalStocks * 0.9;
-  return { ...second, complete: settled && !shrunk };
+  const eod = await readEodCloses(sheets);
+  const stocks = second.stocks.map((s) => ({
+    ...s,
+    eodClose: eod[s.id]?.close ?? null,
+    eodDate: eod[s.id]?.date ?? null,
+  }));
+  return { ...second, stocks, complete: settled && !shrunk };
+}
+
+/** The scan's data: today's cached copy, or a fresh read (also used by /api/accumulation-alerts). */
+export async function getAccumulationData() {
+  const now = Date.now();
+  if (cached && cachedDayKey === istDayKey(now)) return cached;
+  // Last read was partial: serve it, but only re-read the sheet every few minutes
+  if (cached && now - lastIncompleteRead < INCOMPLETE_RETRY_MS) return cached;
+  if (!inFlight) {
+    inFlight = readSheet()
+      .then((data) => {
+        if (!data.complete) {
+          // Sheet mid-rewrite: don't keep it for the day; try again in a few minutes
+          console.warn(`[accumulation-v2] Partial read (${data.totalStocks} stocks, ${data.rowCount} rows); retrying in 5 min.`);
+          lastIncompleteRead = Date.now();
+          if (!cached || !cached.complete) cached = { ...data, refreshedAt: new Date().toISOString() };
+          return cached;
+        }
+        lastIncompleteRead = 0;
+        cached = { ...data, refreshedAt: new Date().toISOString() };
+        cachedDayKey = istDayKey(Date.now());
+        return cached;
+      })
+      .catch((error) => {
+        if (cached) {
+          console.error('[accumulation-v2] Read failed, serving cached copy:', error.message);
+          return cached;
+        }
+        throw error;
+      })
+      .finally(() => {
+        inFlight = null;
+      });
+  }
+  return inFlight;
 }
 
 export default async function handler(req, res) {
-  const now = Date.now();
   res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=600');
-
-  if (cached && cachedDayKey === istDayKey(now)) {
-    return res.status(200).json(cached);
-  }
-  // Last read was partial: serve it, but only re-read the sheet every few minutes
-  if (cached && now - lastIncompleteRead < INCOMPLETE_RETRY_MS) {
-    res.setHeader('Cache-Control', 'public, s-maxage=60');
-    return res.status(200).json(cached);
-  }
-
   try {
-    if (!inFlight) {
-      inFlight = readSheet()
-        .then((data) => {
-          if (!data.complete) {
-            // Sheet mid-rewrite: don't keep it for the day; try again in a few minutes
-            console.warn(`[accumulation-v2] Partial read (${data.totalStocks} stocks, ${data.rowCount} rows); retrying in 5 min.`);
-            lastIncompleteRead = Date.now();
-            if (!cached || !cached.complete) cached = { ...data, refreshedAt: new Date().toISOString() };
-            return cached;
-          }
-          lastIncompleteRead = 0;
-          cached = { ...data, refreshedAt: new Date().toISOString() };
-          cachedDayKey = istDayKey(Date.now());
-          return cached;
-        })
-        .finally(() => {
-          inFlight = null;
-        });
-    }
-    const data = await inFlight;
+    const data = await getAccumulationData();
     if (!data.complete) res.setHeader('Cache-Control', 'public, s-maxage=60');
     return res.status(200).json(data);
   } catch (error) {
     console.error('[accumulation-v2] Read failed:', error.message);
-    if (cached) return res.status(200).json(cached);
     return res.status(500).json({ error: 'Failed to load Accumulation Scan 2.0', message: error.message });
   }
 }
