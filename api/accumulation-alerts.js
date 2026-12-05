@@ -126,7 +126,7 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   const db = getAdminDb();
   if (!db) {
-    return res.status(503).json({ error: 'Alerts need FIREBASE_SERVICE_ACCOUNT_KEY_BASE64 to be set in Vercel.' });
+    return res.status(503).json({ error: 'Alerts need FIREBASE_SERVICE_ACCOUNT_KEY (or FIREBASE_SERVICE_ACCOUNT_KEY_BASE64) to be set in Vercel.' });
   }
   try {
     const ist = istNow();
