@@ -203,6 +203,89 @@ function Intraday925() {
     );
 }
 
+type FnoDoubled = {
+    id: string;
+    price: number;
+    priceSource: "live" | "eod";
+    priceDate: string | null;
+    low52: number;
+    high52: number | null;
+    multiple: number;
+    fromHighPct: number | null;
+};
+
+/** F&O stocks at 2x or more of their 52-week low (/api/fno-doubled, read once a day) */
+function FnoDoubledFromLow() {
+    const { data, isLoading, isError } = useQuery<{ minMultiple: number; fnoCount: number; stocks: FnoDoubled[]; checkedAt: string }>({
+        queryKey: ["fno-doubled"],
+        queryFn: async () => {
+            const res = await fetch(getApiUrl("/api/fno-doubled"));
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+        },
+        staleTime: 60 * 60 * 1000,
+        refetchOnWindowFocus: false,
+    });
+    const rows = data?.stocks ?? [];
+
+    return (
+        <section className="mt-10">
+            <h2 className="text-xl font-bold tracking-tight text-white mb-1">F&amp;O · 2× from 52-Week Low</h2>
+            <p className="text-[13px] text-muted-foreground/60 mb-4">
+                F&amp;O stocks trading at {data?.minMultiple ?? 2}× or more of their 52-week low (up 100%+ from the low).
+                {data ? ` ${rows.length} of ${data.fnoCount} F&O stocks · checked ${when(data.checkedAt)}` : ""} · Updated once a day.
+            </p>
+            {isLoading ? (
+                <Loader2 className="w-6 h-6 text-primary animate-spin my-6" />
+            ) : isError || !data ? (
+                <p className="text-sm text-muted-foreground py-6">This list couldn't be loaded. Please try again later.</p>
+            ) : rows.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-6">No F&amp;O stock is at 2× its 52-week low right now.</p>
+            ) : (
+                <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0f172a]/50">
+                    <table className="w-full text-sm min-w-[700px]">
+                        <thead className="text-[11px] font-black text-white/60 uppercase tracking-widest">
+                            <tr className="border-b border-white/10">
+                                <th className="px-3 py-3 text-left">Stock</th>
+                                <th className="px-3 py-3 text-right">Price</th>
+                                <th className="px-3 py-3 text-right">52W Low</th>
+                                <th className="px-3 py-3 text-right">× from Low</th>
+                                <th className="px-3 py-3 text-right">52W High</th>
+                                <th className="px-3 py-3 text-right">From High</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows.map((r) => (
+                                <tr key={r.id} className="border-b border-white/5 hover:bg-white/[0.03]">
+                                    <td className="px-3 py-2.5">
+                                        <div className="flex items-center gap-2">
+                                            <span className="font-black text-white">{r.id}</span>
+                                            <span className="px-1.5 py-0.5 rounded border border-sky-500/30 bg-sky-500/10 text-sky-300 text-[10px] font-bold tracking-wider">F&amp;O</span>
+                                        </div>
+                                    </td>
+                                    <td className="px-3 py-2.5 text-right tabular-nums">
+                                        <span className="font-bold text-white">₹{fmt(r.price)}</span>
+                                        <p className="text-[10px] text-muted-foreground">{r.priceSource === "live" ? "Live" : `EOD${r.priceDate ? ` · ${r.priceDate}` : ""}`}</p>
+                                    </td>
+                                    <td className="px-3 py-2.5 text-right tabular-nums text-white/80">₹{fmt(r.low52)}</td>
+                                    <td className="px-3 py-2.5 text-right tabular-nums">
+                                        <span className="font-black text-emerald-300">{r.multiple.toFixed(2)}×</span>
+                                        <p className="text-[10px] text-muted-foreground">+{((r.multiple - 1) * 100).toFixed(0)}%</p>
+                                    </td>
+                                    <td className="px-3 py-2.5 text-right tabular-nums text-white/80">₹{fmt(r.high52)}</td>
+                                    <td className={`px-3 py-2.5 text-right tabular-nums ${(r.fromHighPct ?? -100) >= -5 ? "text-amber-300 font-bold" : "text-white/70"}`}>
+                                        {r.fromHighPct === null ? "—" : `${r.fromHighPct.toFixed(1)}%`}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </section>
+    );
+}
+
 /** Admin-only: F&O stocks from Accumulation Scan 2.0 trading near their weekly EMA 9 / EMA 20. */
 export function AlertsScreener() {
     const { data, isLoading, isError } = useQuery<{ alerts: Alert[]; nearEmaPct: number; error?: string }>({
@@ -324,6 +407,7 @@ export function AlertsScreener() {
                 <GoldSilverSignal />
                 <EtfStrengthSection />
                 <Intraday925 />
+                <FnoDoubledFromLow />
 
                 <p className="mt-8 pt-6 border-t border-white/5 text-[11px] text-muted-foreground/60 leading-relaxed max-w-5xl">
                     Alerts are generated algorithmically for internal review and are not a recommendation to buy, sell or hold any security.

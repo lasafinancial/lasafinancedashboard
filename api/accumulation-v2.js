@@ -141,7 +141,15 @@ export function buildAccumulationV2(values) {
   }
   etfs.sort((a, b) => a.id.localeCompare(b.id));
 
-  return { asOf: latestDate, period: col.period, dates, totalStocks: bySymbol.size, rowCount: rows.length, stocks, etfs };
+  // Every F&O symbol in the latest period (for the Alerts page's F&O lists)
+  const fnoSymbols = [];
+  for (const [id, list] of bySymbol) {
+    const latest = list[list.length - 1];
+    if (str(get(latest, 'date')) === latestDate && str(get(latest, 'inFno')).toUpperCase() === 'YES') fnoSymbols.push(id);
+  }
+  fnoSymbols.sort();
+
+  return { asOf: latestDate, period: col.period, dates, totalStocks: bySymbol.size, rowCount: rows.length, stocks, etfs, fnoSymbols };
 }
 
 // The tab is rewritten one stock at a time from the top, so a read during a rewrite holds only
@@ -209,7 +217,7 @@ async function readSheet() {
   const shrunk = cached?.complete && second.totalStocks < cached.totalStocks * 0.9;
   const eod = await readEodCloses(sheets);
   const withEod = (s) => ({ ...s, eodClose: eod[s.id]?.close ?? null, eodDate: eod[s.id]?.date ?? null });
-  return { ...second, stocks: second.stocks.map(withEod), etfs: second.etfs.map(withEod), complete: settled && !shrunk };
+  return { ...second, stocks: second.stocks.map(withEod), etfs: second.etfs.map(withEod), eodById: eod, complete: settled && !shrunk };
 }
 
 /** The scan's data: today's cached copy, or a fresh read (also used by /api/accumulation-alerts). */
@@ -250,7 +258,8 @@ export async function getAccumulationData() {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=600');
   try {
-    const { etfs, ...data } = await getAccumulationData(); // ETFs are served by /api/etf-obv
+    // ETFs are served by /api/etf-obv; F&O symbols and EOD closes are for other server routes
+    const { etfs, fnoSymbols, eodById, ...data } = await getAccumulationData();
     if (!data.complete) res.setHeader('Cache-Control', 'public, s-maxage=60');
     return res.status(200).json(data);
   } catch (error) {
