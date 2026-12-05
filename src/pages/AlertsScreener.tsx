@@ -502,7 +502,6 @@ function PossibleDailyTrades() {
     const { stockData } = useLiveData();
     const { data, isLoading, isError } = useQuery<{
         tab: string;
-        labels: { date: string; id: string; close: string };
         days: number;
         rows: { date: string; id: string; close: number | null }[];
         checkedAt: string;

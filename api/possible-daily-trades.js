@@ -1,5 +1,5 @@
 // Alerts page: possible daily trades. Reads columns A (date), B (ID) and E (close) of a tab in the
-// indices workbook (found by its gid), keeping rows from the last DAYS days. The page adds daily
+// indices workbook (found by its gid, written in daily blocks), keeping rows from the last DAYS days. The page adds daily
 // EMA 9 / EMA 20 from each stock's EOD daily closes. Read once per IST day.
 import { google } from 'googleapis';
 import { getGoogleCredentialsHelper } from './credentialsHelper.js';
@@ -31,20 +31,31 @@ async function build() {
   if (!tab) throw new Error(`Tab with gid ${TAB_GID} not found`);
 
   const values = (await sheets.spreadsheets.values.get({ spreadsheetId: SHEET_ID, range: `'${tab}'!A:E` })).data.values || [];
-  const header = values[0] || [];
   const cutoff = Date.now() - DAYS * 24 * 60 * 60 * 1000;
-  const rows = values
-    .slice(1)
-    .map((r) => ({ date: str(r?.[0]), dateMs: parseDate(r?.[0])?.getTime() ?? 0, id: str(r?.[1]).toUpperCase().replace(/\.NS$/, ''), close: num(r?.[4]) }))
-    .filter((r) => r.id && r.dateMs >= cutoff)
-    .sort((a, b) => b.dateMs - a.dateMs);
+
+  // The tab is written in daily blocks: column A holds the date on a block's first row only, the
+  // stock rows below it leave A empty. Carry each block's date down to its rows. Stock rows are the
+  // ones whose B looks like a symbol and whose E (close) is a number; section headings are skipped.
+  const rows = [];
+  let blockDate = null;
+  let blockLabel = '';
+  for (const r of values) {
+    const d = parseDate(r?.[0]);
+    if (d) {
+      blockDate = d;
+      blockLabel = str(r?.[0]);
+    }
+    const id = str(r?.[1]).toUpperCase().replace(/\.NS$/, '');
+    const close = num(r?.[4]);
+    if (!blockDate || blockDate.getTime() < cutoff || !close || !/^[A-Z0-9][A-Z0-9&_.-]{0,24}$/.test(id)) continue;
+    rows.push({ date: blockLabel, dateMs: blockDate.getTime(), id, close });
+  }
+  rows.sort((a, b) => b.dateMs - a.dateMs);
 
   return {
     tab,
-    labels: { date: str(header[0]) || 'Date', id: str(header[1]) || 'ID', close: str(header[4]) || 'Close' },
     days: DAYS,
     rows: rows.map(({ dateMs, ...r }) => r),
-    unparsedDates: values.slice(1).filter((r) => str(r?.[1]) && !parseDate(r?.[0])).length,
     checkedAt: new Date().toISOString(),
   };
 }
