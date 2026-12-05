@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, BellRing, Loader2, RefreshCw } from "lucide-react";
 import { getApiUrl } from "@/config/api";
+import { useLiveData } from "@/hooks/useLiveData";
 
 type Alert = {
     id: string;
@@ -38,6 +39,51 @@ const when = (iso: string | null) =>
             minute: "2-digit",
         })
         : "—";
+
+// NIFTY bands on ML_ABOVE (the dashboard's Model line, Swing DATA sheet). Checked top-down.
+const NIFTY_BANDS: { min: number; label: string; detail: string; tone: string }[] = [
+    { min: 80, label: "Aggressive Long with reversal", detail: "Above 80", tone: "border-emerald-400/50 bg-emerald-500/15 text-emerald-300" },
+    { min: 70, label: "Long", detail: "70 – 80", tone: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300" },
+    { min: 60, label: "Cautious Long", detail: "60 – 70", tone: "border-lime-500/40 bg-lime-500/10 text-lime-300" },
+    { min: 52.0001, label: "No Step", detail: "Above 52 and below 60", tone: "border-white/15 bg-white/5 text-white/80" },
+    { min: -Infinity, label: "Nifty close to exhaustion – create short positions", detail: "52 or below", tone: "border-rose-500/40 bg-rose-500/10 text-rose-300" },
+];
+const niftyBand = (v: number) => NIFTY_BANDS.find((b) => v >= b.min)!;
+
+/** NIFTY signal from the latest ML_ABOVE value */
+function NiftySignal() {
+    const { marketStrength } = useLiveData();
+    const rows = (marketStrength || []).filter((r: any) => typeof r?.ml_higher === "number" && r.ml_higher > 0);
+    const latest = rows[rows.length - 1];
+    if (!latest) return null;
+    const value: number = latest.ml_higher;
+    const band = niftyBand(value);
+
+    return (
+        <section className="mt-10">
+            <h2 className="text-xl font-bold tracking-tight text-white mb-1">NIFTY</h2>
+            <p className="text-[13px] text-muted-foreground/60 mb-4">
+                From ML_ABOVE (the Model line on the dashboard){latest.date ? ` · ${latest.date}` : ""}
+                {latest.nifty50_close ? ` · NIFTY close ₹${fmt(latest.nifty50_close)}` : ""}
+            </p>
+            <div className={`rounded-xl border p-5 mb-4 ${band.tone}`}>
+                <p className="text-[11px] font-bold uppercase tracking-widest opacity-70 mb-1">ML_ABOVE {value.toFixed(2)}</p>
+                <p className="text-2xl font-black tracking-tight">{band.label}</p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+                {[...NIFTY_BANDS].reverse().map((b) => (
+                    <div
+                        key={b.label}
+                        className={`rounded-lg border px-3 py-2 text-xs ${b === band ? b.tone + " font-bold" : "border-white/5 text-muted-foreground"}`}
+                    >
+                        <p className="font-mono text-[10px] opacity-70">{b.detail}</p>
+                        <p>{b.label}</p>
+                    </div>
+                ))}
+            </div>
+        </section>
+    );
+}
 
 /** Admin-only: F&O stocks from Accumulation Scan 2.0 trading near their weekly EMA 9 / EMA 20. */
 export function AlertsScreener() {
@@ -155,6 +201,8 @@ export function AlertsScreener() {
                         </table>
                     </div>
                 )}
+
+                <NiftySignal />
 
                 <p className="mt-8 pt-6 border-t border-white/5 text-[11px] text-muted-foreground/60 leading-relaxed max-w-5xl">
                     Alerts are generated algorithmically for internal review and are not a recommendation to buy, sell or hold any security.
