@@ -15,6 +15,9 @@ export const ADMIN_SCREENER_PATHS = new Set<string>([
   "/screeners/nifty-analysis",     // Optics
   "/screeners/intraday-reversal",  // Intraday Reversal
   "/screeners/intraday-breakout",  // Intraday Volume Breakout
+  "/screeners/near-resistance",    // Breakout
+  "/screeners/support-reversal",   // Reversal
+  "/screeners/reaction-zone",      // Reaction Zone
 ]);
 
 export const isAdminScreener = (path: string) => ADMIN_SCREENER_PATHS.has(path);

@@ -215,9 +215,9 @@ const AppContent = () => {
             <Route path="/sectors" element={<ProtectedRoute allowAnonymous><Sectors /></ProtectedRoute>} />
             <Route path="/multibagger" element={<ProtectedRoute allowAnonymous><Multibagger /></ProtectedRoute>} />
             <Route path="/screeners" element={<ProtectedRoute allowAnonymous><Screeners /></ProtectedRoute>} />
-            <Route path="/screeners/near-resistance" element={FEATURE_FLAGS.ENABLE_BREAKOUT_SCREENER ? <ProtectedRoute allowAnonymous><NearResistance /></ProtectedRoute> : <Navigate to="/screeners" replace />} />
-            <Route path="/screeners/support-reversal" element={FEATURE_FLAGS.ENABLE_REVERSAL_SCREENER ? <ProtectedRoute allowAnonymous><SupportReversal /></ProtectedRoute> : <Navigate to="/screeners" replace />} />
-            <Route path="/screeners/reaction-zone" element={FEATURE_FLAGS.ENABLE_REACTION_ZONE_SCREENER ? <ProtectedRoute allowAnonymous><ReactionZone /></ProtectedRoute> : <Navigate to="/screeners" replace />} />
+            <Route path="/screeners/near-resistance" element={FEATURE_FLAGS.ENABLE_BREAKOUT_SCREENER ? <AdminRoute><NearResistance /></AdminRoute> : <Navigate to="/screeners" replace />} />
+            <Route path="/screeners/support-reversal" element={FEATURE_FLAGS.ENABLE_REVERSAL_SCREENER ? <AdminRoute><SupportReversal /></AdminRoute> : <Navigate to="/screeners" replace />} />
+            <Route path="/screeners/reaction-zone" element={FEATURE_FLAGS.ENABLE_REACTION_ZONE_SCREENER ? <AdminRoute><ReactionZone /></AdminRoute> : <Navigate to="/screeners" replace />} />
             <Route path="/screeners/intraday-breakout" element={<AdminRoute><IntradayBreakout /></AdminRoute>} />
             <Route path="/screeners/intraday-breakout-scanner" element={<ProtectedRoute allowAnonymous><IntradayBreakoutScanner /></ProtectedRoute>} />
             <Route path="/screeners/intraday-reversal" element={<AdminRoute><IntradayReversal /></AdminRoute>} />

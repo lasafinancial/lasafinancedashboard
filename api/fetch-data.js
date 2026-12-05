@@ -8,9 +8,9 @@ const INDICES_SHEET_ID = '1EHB65PXFold-zCt-QkMzI_nfbZTuy4hEeS9G1naXhZQ';
 const ALLSTOCKS_SHEET_ID = '1uibGhhv6Zdil2aWk17fcq1U-csYUffBdQv3Relrgfog';
 
 const FEATURE_FLAGS = {
-  ENABLE_BREAKOUT_SCREENER: false,       // Disables BREAKOUT (nearResistance) screener
-  ENABLE_REVERSAL_SCREENER: false,       // Disables REVERSAL (supportReversal) screener
-  ENABLE_REACTION_ZONE_SCREENER: false,   // Disables REACTION ZONE (reactionZone) screener
+  ENABLE_BREAKOUT_SCREENER: true,        // BREAKOUT (nearResistance) screener - admin only
+  ENABLE_REVERSAL_SCREENER: true,        // REVERSAL (supportReversal) screener - admin only
+  ENABLE_REACTION_ZONE_SCREENER: true,    // REACTION ZONE (reactionZone) screener - admin only
   ENABLE_NEW_BREAKOUTS_SCREENER: false,   // Disables NEW BREAKOUTS (newBreakouts) screener
 };
 
