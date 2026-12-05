@@ -846,6 +846,7 @@ async function fetchData(isForced = false) {
   let supportReversal = [];
   let reactionZone = [];
   let currentData = [];
+  let currentHeaderRow = []; // header row of the 'current' sheet, to read columns by letter
   let dailyNews = [];
   let tickerTape = [];
   let summaries = [];
@@ -965,6 +966,7 @@ async function fetchData(isForced = false) {
   try {
     
     const currentRows = currentRes.data.values || [];
+    currentHeaderRow = (currentRows[0] || []).map(h => (h || '').toString().trim());
     currentData = rowsToObjects(currentRows);
 
     // Build currentPriceMap and currentChangePercentMap for later enrichment
@@ -1203,6 +1205,9 @@ async function fetchData(isForced = false) {
           algoFG: getNum(row['PROJ_FVG'] || row[nearResistanceIdx.algoFG]),
           algoM: algoM,
           algoW: getNum(row['WOLFE_D'] || row[nearResistanceIdx.algoW]),
+          // Pattern split into two columns: WBull ('current' column AR) and WBear (column AX)
+          wBull: getNum(row[currentHeaderRow[colToIdx('AR')]]),
+          wBear: getNum(row[currentHeaderRow[colToIdx('AX')]]),
           changePercent: getNum(row['CHANGE_PERCENT'] || row[colToIdx('BR')] || row[colToIdx('G')])
         };
       };

@@ -73,6 +73,8 @@ export interface NearResistanceStock {
   algoFG: number;
   algoM: number;
   algoW: number;
+  wBull?: number; // Pattern, bullish ('current' column AR)
+  wBear?: number; // Pattern, bearish ('current' column AX)
   fr?: string;
   obvSignal?: string;
 }

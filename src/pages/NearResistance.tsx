@@ -26,6 +26,9 @@ import {
 } from "@/components/ui/table";
 
 type SortField = keyof NearResistanceStock;
+
+// Green row when the bearish pattern level (WBear) is above the current price
+const wBearAbove = (s: NearResistanceStock) => (s.wBear ?? 0) > 0 && s.closePrice > 0 && (s.wBear ?? 0) > s.closePrice;
 type SortDirection = "asc" | "desc";
 
 export function NearResistance() {
@@ -105,7 +108,9 @@ export function NearResistance() {
                 "dBreakoutPrice",
                 "algoFG",
                 "algoM",
-                "algoW"
+                "algoW",
+                "wBull",
+                "wBear"
             ];
 
             const order = [sortField, ...fields.filter(f => f !== sortField)];
@@ -307,8 +312,11 @@ export function NearResistance() {
                                             <TableHead className="text-[11px] font-black text-white/60 uppercase tracking-widest text-right cursor-pointer hover:text-white transition-colors" onClick={() => toggleSort("algoM")}>
                                                 Model {sortField === "algoM" && (sortDirection === "asc" ? <ChevronUp className="w-3 h-3 inline" /> : <ChevronDown className="w-3 h-3 inline" />)}
                                             </TableHead>
-                                            <TableHead className="text-[11px] font-black text-white/60 uppercase tracking-widest text-right cursor-pointer hover:text-white transition-colors" onClick={() => toggleSort("algoW")}>
-                                                Pattern {sortField === "algoW" && (sortDirection === "asc" ? <ChevronUp className="w-3 h-3 inline" /> : <ChevronDown className="w-3 h-3 inline" />)}
+                                            <TableHead className="text-[11px] font-black text-white/60 uppercase tracking-widest text-right cursor-pointer hover:text-white transition-colors" onClick={() => toggleSort("wBull")}>
+                                                WBull {sortField === "wBull" && (sortDirection === "asc" ? <ChevronUp className="w-3 h-3 inline" /> : <ChevronDown className="w-3 h-3 inline" />)}
+                                            </TableHead>
+                                            <TableHead className="text-[11px] font-black text-white/60 uppercase tracking-widest text-right cursor-pointer hover:text-white transition-colors" onClick={() => toggleSort("wBear")}>
+                                                WBear {sortField === "wBear" && (sortDirection === "asc" ? <ChevronUp className="w-3 h-3 inline" /> : <ChevronDown className="w-3 h-3 inline" />)}
                                             </TableHead>
                                             <TableHead className="text-[11px] font-black text-white/60 uppercase tracking-widest text-center cursor-pointer hover:text-white transition-colors" onClick={() => toggleSort("fr")}>
                                                 Obv Daily {sortField === "fr" && (sortDirection === "asc" ? <ChevronUp className="w-3 h-3 inline" /> : <ChevronDown className="w-3 h-3 inline" />)}
@@ -322,7 +330,7 @@ export function NearResistance() {
                                     <TableBody>
                                         <PremiumProtector requiredTier="pro" blurLevel="md" title="Premium Feature" description="Upgrade to view all Near Resistance data.">
                                             {(isFree ? processedStocks.slice(0, 8) : processedStocks).map((stock) => (
-                                                <TableRow key={stock.id} className="border-white/5 hover:bg-white/[0.04] transition-colors group">
+                                                <TableRow key={stock.id} className={`border-white/5 transition-colors group ${wBearAbove(stock) ? "bg-emerald-500/15 hover:bg-emerald-500/20" : "hover:bg-white/[0.04]"}`}>
                                                     <TableCell className="py-2 text-center">
                                                         <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${stock.dEma200Status === 'ABOVE' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-red-500/10 text-red-400 border border-red-500/20'}`}>
                                                             {stock.dEma200Status}
@@ -355,7 +363,10 @@ export function NearResistance() {
                                                         ₹{formatNumber(stock.algoM)}
                                                     </TableCell>
                                                     <TableCell className="py-2 text-right font-medium tabular-nums text-muted-foreground text-xs">
-                                                        ₹{formatNumber(stock.algoW)}
+                                                        ₹{formatNumber(stock.wBull ?? 0)}
+                                                    </TableCell>
+                                                    <TableCell className={`py-2 text-right tabular-nums text-xs ${wBearAbove(stock) ? "text-emerald-300 font-black" : "font-medium text-muted-foreground"}`}>
+                                                        ₹{formatNumber(stock.wBear ?? 0)}
                                                     </TableCell>
                                                     <TableCell className="py-2 text-center">
                                                         <span className="text-white/80 bg-white/10 px-2 py-0.5 rounded-md font-bold font-mono text-xs">
