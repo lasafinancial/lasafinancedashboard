@@ -1246,6 +1246,7 @@ const Admin = () => {
                                 <TableHeader className="bg-white/5">
                                     <TableRow>
                                         <TableHead>User Profile</TableHead>
+                                        <TableHead>Actions</TableHead>
                                         <TableHead>Email / Phone</TableHead>
                                         <TableHead>Method</TableHead>
                                         <TableHead>Trader Type</TableHead>
@@ -1254,20 +1255,19 @@ const Admin = () => {
                                         <TableHead>Alerts</TableHead>
                                         <TableHead>Last Activity</TableHead>
                                         <TableHead>IP Address</TableHead>
-                                        <TableHead className="text-right">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {fetchingUsers ? (
                                         <TableRow>
-                                            <TableCell colSpan={5} className="h-32 text-center text-muted-foreground">
+                                            <TableCell colSpan={10} className="h-32 text-center text-muted-foreground">
                                                 <Loader2 className="h-8 w-8 animate-spin mx-auto mb-2 opacity-50" />
                                                 Loading subscribers...
                                             </TableCell>
                                         </TableRow>
                                     ) : filteredUsers.length === 0 ? (
                                         <TableRow>
-                                            <TableCell colSpan={5} className="h-32 text-center text-muted-foreground">
+                                            <TableCell colSpan={10} className="h-32 text-center text-muted-foreground">
                                                 No users found matching "{userSearch}"
                                             </TableCell>
                                         </TableRow>
@@ -1280,105 +1280,8 @@ const Admin = () => {
                                                         <span className="text-[10px] text-muted-foreground font-mono uppercase truncate max-w-[120px]">{user.id}</span>
                                                     </div>
                                                 </TableCell>
-                                                <TableCell className="font-mono text-xs">
-                                                    <div className="space-y-1">
-                                                        {user.email && <div className="flex items-center gap-1.5"><Mail className="w-3 h-3 opacity-50" /> {user.email}</div>}
-                                                        {user.phoneNumber && <div className="flex items-center gap-1.5"><Phone className="w-3 h-3 opacity-50" /> {user.phoneNumber}</div>}
-                                                    </div>
-                                                </TableCell>
                                                 <TableCell>
-                                                    <Badge variant="outline" className="text-[10px] uppercase border-white/10 bg-white/5">
-                                                        {user.provider === 'google.com' ? 'Google' :
-                                                            user.provider === 'microsoft.com' ? 'Office' :
-                                                                user.provider === 'phone' ? 'Phone' :
-                                                                    user.provider === 'password' ? 'Email' : 'Other'}
-                                                    </Badge>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <Badge variant="outline" className="text-[10px] uppercase border-white/10 bg-white/5 whitespace-nowrap">
-                                                        {user.traderType || 'N/A'}
-                                                    </Badge>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <div className="flex flex-col gap-1">
-                                                        <Badge
-                                                            variant={user.isDeactivated ? "destructive" : user.tier === 'elite' || user.tier === 'admin' ? "default" : user.tier === 'pro' ? "secondary" : "outline"}
-                                                            className={cn(
-                                                                "text-[10px] uppercase font-bold w-fit",
-                                                                user.tier === 'elite' && "bg-gradient-to-r from-yellow-400 to-orange-500 border-none shadow-lg shadow-orange-500/20",
-                                                                user.tier === 'admin' && "bg-rose-600 text-white border-none",
-                                                                user.tier === 'pro' && "bg-primary/20 text-primary border-primary/30"
-                                                            )}
-                                                        >
-                                                            {user.isDeactivated ? 'Deactivated' : user.tier || 'free'}
-                                                        </Badge>
-                                                        {FEATURE_FLAGS.FORCE_ELITE_FOR_ALL && user.tier !== 'elite' && (
-                                                            <span className="text-[8px] text-orange-500 font-bold uppercase tracking-tighter">
-                                                                → Elite (Forced)
-                                                            </span>
-                                                        )}
-                                                        {!FEATURE_FLAGS.FORCE_ELITE_FOR_ALL && user.tier === 'elite' && (
-                                                            <span className="text-[8px] text-muted-foreground font-bold uppercase tracking-tighter">
-                                                                → Free (Terminated)
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <TooltipProvider>
-                                                        <Tooltip>
-                                                            <TooltipTrigger asChild>
-                                                                <div className="flex items-center gap-1.5 text-xs cursor-help border-b border-dashed border-white/10 w-fit">
-                                                                    <Star className="w-3 h-3 text-yellow-500" />
-                                                                    <span className={cn(user.watchlist?.length > 0 ? "text-foreground font-bold" : "text-muted-foreground")}>
-                                                                        {user.watchlist?.length || 0}
-                                                                    </span>
-                                                                    {user.watchlist?.length > 0 && <Info className="w-2.5 h-2.5 opacity-30" />}
-                                                                </div>
-                                                            </TooltipTrigger>
-                                                            <TooltipContent className="bg-slate-900 border-white/20 text-[10px] p-2 max-w-[200px]">
-                                                                <div className="font-bold border-b border-white/10 mb-1 pb-1">Watchlist Stocks:</div>
-                                                                <div className="flex flex-wrap gap-1">
-                                                                    {user.watchlist?.map((s: string) => (
-                                                                        <Badge key={s} variant="secondary" className="px-1 py-0 h-4 text-[9px] bg-white/10">{s}</Badge>
-                                                                    )) || "Empty"}
-                                                                </div>
-                                                            </TooltipContent>
-                                                        </Tooltip>
-                                                    </TooltipProvider>
-                                                </TableCell>
-                                                <TableCell>
-                                                    <TooltipProvider>
-                                                        <Tooltip>
-                                                            <TooltipTrigger asChild>
-                                                                <div className="flex items-center gap-1.5 text-xs cursor-help border-b border-dashed border-white/10 w-fit">
-                                                                    <Bell className="w-3 h-3 text-orange-500" />
-                                                                    <span className={cn(user.activeAlerts?.length > 0 ? "text-foreground font-bold" : "text-muted-foreground")}>
-                                                                        {user.activeAlerts?.length || 0}
-                                                                    </span>
-                                                                    {user.activeAlerts?.length > 0 && <Info className="w-2.5 h-2.5 opacity-30" />}
-                                                                </div>
-                                                            </TooltipTrigger>
-                                                            <TooltipContent className="bg-slate-900 border-white/20 text-[10px] p-2 max-w-[200px]">
-                                                                <div className="font-bold border-b border-white/10 mb-1 pb-1 text-orange-400">Monitoring Alerts:</div>
-                                                                <div className="flex flex-wrap gap-1">
-                                                                    {user.activeAlerts?.map((s: string) => (
-                                                                        <Badge key={s} variant="secondary" className="px-1 py-0 h-4 text-[9px] bg-orange-500/20 text-orange-400 border-orange-500/30">{s}</Badge>
-                                                                    )) || "No active alerts"}
-                                                                </div>
-                                                            </TooltipContent>
-                                                        </Tooltip>
-                                                    </TooltipProvider>
-                                                </TableCell>
-
-                                                <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                                                    {formatDate(user.lastLoginAt || user.lastLogin)}
-                                                </TableCell>
-                                                <TableCell className="text-[10px] font-mono opacity-50">
-                                                    {user.acceptanceIP || 'N/A'}
-                                                </TableCell>
-                                                <TableCell className="text-right">
-                                                    <div className="flex justify-end gap-2">
+                                                    <div className="flex justify-start gap-2">
                                                         <Button
                                                             size="sm"
                                                             variant="ghost"
@@ -1489,6 +1392,103 @@ const Admin = () => {
                                                             History
                                                         </Button>
                                                     </div>
+                                                </TableCell>
+                                                <TableCell className="font-mono text-xs">
+                                                    <div className="space-y-1">
+                                                        {user.email && <div className="flex items-center gap-1.5"><Mail className="w-3 h-3 opacity-50" /> {user.email}</div>}
+                                                        {user.phoneNumber && <div className="flex items-center gap-1.5"><Phone className="w-3 h-3 opacity-50" /> {user.phoneNumber}</div>}
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <Badge variant="outline" className="text-[10px] uppercase border-white/10 bg-white/5">
+                                                        {user.provider === 'google.com' ? 'Google' :
+                                                            user.provider === 'microsoft.com' ? 'Office' :
+                                                                user.provider === 'phone' ? 'Phone' :
+                                                                    user.provider === 'password' ? 'Email' : 'Other'}
+                                                    </Badge>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <Badge variant="outline" className="text-[10px] uppercase border-white/10 bg-white/5 whitespace-nowrap">
+                                                        {user.traderType || 'N/A'}
+                                                    </Badge>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <div className="flex flex-col gap-1">
+                                                        <Badge
+                                                            variant={user.isDeactivated ? "destructive" : user.tier === 'elite' || user.tier === 'admin' ? "default" : user.tier === 'pro' ? "secondary" : "outline"}
+                                                            className={cn(
+                                                                "text-[10px] uppercase font-bold w-fit",
+                                                                user.tier === 'elite' && "bg-gradient-to-r from-yellow-400 to-orange-500 border-none shadow-lg shadow-orange-500/20",
+                                                                user.tier === 'admin' && "bg-rose-600 text-white border-none",
+                                                                user.tier === 'pro' && "bg-primary/20 text-primary border-primary/30"
+                                                            )}
+                                                        >
+                                                            {user.isDeactivated ? 'Deactivated' : user.tier || 'free'}
+                                                        </Badge>
+                                                        {FEATURE_FLAGS.FORCE_ELITE_FOR_ALL && user.tier !== 'elite' && (
+                                                            <span className="text-[8px] text-orange-500 font-bold uppercase tracking-tighter">
+                                                                → Elite (Forced)
+                                                            </span>
+                                                        )}
+                                                        {!FEATURE_FLAGS.FORCE_ELITE_FOR_ALL && user.tier === 'elite' && (
+                                                            <span className="text-[8px] text-muted-foreground font-bold uppercase tracking-tighter">
+                                                                → Free (Terminated)
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <TooltipProvider>
+                                                        <Tooltip>
+                                                            <TooltipTrigger asChild>
+                                                                <div className="flex items-center gap-1.5 text-xs cursor-help border-b border-dashed border-white/10 w-fit">
+                                                                    <Star className="w-3 h-3 text-yellow-500" />
+                                                                    <span className={cn(user.watchlist?.length > 0 ? "text-foreground font-bold" : "text-muted-foreground")}>
+                                                                        {user.watchlist?.length || 0}
+                                                                    </span>
+                                                                    {user.watchlist?.length > 0 && <Info className="w-2.5 h-2.5 opacity-30" />}
+                                                                </div>
+                                                            </TooltipTrigger>
+                                                            <TooltipContent className="bg-slate-900 border-white/20 text-[10px] p-2 max-w-[200px]">
+                                                                <div className="font-bold border-b border-white/10 mb-1 pb-1">Watchlist Stocks:</div>
+                                                                <div className="flex flex-wrap gap-1">
+                                                                    {user.watchlist?.map((s: string) => (
+                                                                        <Badge key={s} variant="secondary" className="px-1 py-0 h-4 text-[9px] bg-white/10">{s}</Badge>
+                                                                    )) || "Empty"}
+                                                                </div>
+                                                            </TooltipContent>
+                                                        </Tooltip>
+                                                    </TooltipProvider>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <TooltipProvider>
+                                                        <Tooltip>
+                                                            <TooltipTrigger asChild>
+                                                                <div className="flex items-center gap-1.5 text-xs cursor-help border-b border-dashed border-white/10 w-fit">
+                                                                    <Bell className="w-3 h-3 text-orange-500" />
+                                                                    <span className={cn(user.activeAlerts?.length > 0 ? "text-foreground font-bold" : "text-muted-foreground")}>
+                                                                        {user.activeAlerts?.length || 0}
+                                                                    </span>
+                                                                    {user.activeAlerts?.length > 0 && <Info className="w-2.5 h-2.5 opacity-30" />}
+                                                                </div>
+                                                            </TooltipTrigger>
+                                                            <TooltipContent className="bg-slate-900 border-white/20 text-[10px] p-2 max-w-[200px]">
+                                                                <div className="font-bold border-b border-white/10 mb-1 pb-1 text-orange-400">Monitoring Alerts:</div>
+                                                                <div className="flex flex-wrap gap-1">
+                                                                    {user.activeAlerts?.map((s: string) => (
+                                                                        <Badge key={s} variant="secondary" className="px-1 py-0 h-4 text-[9px] bg-orange-500/20 text-orange-400 border-orange-500/30">{s}</Badge>
+                                                                    )) || "No active alerts"}
+                                                                </div>
+                                                            </TooltipContent>
+                                                        </Tooltip>
+                                                    </TooltipProvider>
+                                                </TableCell>
+
+                                                <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                                                    {formatDate(user.lastLoginAt || user.lastLogin)}
+                                                </TableCell>
+                                                <TableCell className="text-[10px] font-mono opacity-50">
+                                                    {user.acceptanceIP || 'N/A'}
                                                 </TableCell>
                                             </TableRow>
                                         ))

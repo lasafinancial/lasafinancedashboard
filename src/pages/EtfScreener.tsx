@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, ChevronDown, ChevronUp, Loader2, Lock, Search } from "lucide-react";
+import { AlertCircle, ChevronDown, ChevronUp, Layers, Loader2, Lock, Search } from "lucide-react";
 import { getApiUrl } from "@/config/api";
+import { AlertSection } from "@/components/alerts/AlertSection";
 import { useLiveData } from "@/hooks/useLiveData";
 import { useAuth } from "@/context/AuthContext";
 
@@ -129,9 +130,7 @@ function EtfStrength({ embedded = false }: { embedded?: boolean }) {
         <>
                 <div className={`flex flex-col md:flex-row justify-between items-start gap-4 ${embedded ? "mb-4" : "mb-6"}`}>
                     <div>
-                        {embedded ? (
-                            <h2 className="text-xl font-bold tracking-tight text-white mb-1">ETF Strength · Weekly Breakout</h2>
-                        ) : (
+                        {embedded ? null : (
                             <h1 className="text-3xl font-bold tracking-tight text-white mb-2">
                                 ETF <span className="text-indigo-400">Strength</span>
                             </h1>
@@ -280,7 +279,18 @@ function EtfStrength({ embedded = false }: { embedded?: boolean }) {
         </>
     );
 
-    if (embedded) return <section className="mt-10">{body}</section>;
+    if (embedded)
+        return (
+            <AlertSection
+                id="etf-strength"
+                title="ETF Strength · Weekly Breakout"
+                icon={Layers}
+                badge={data ? rows.length : undefined}
+                summary="ETFs with a weekly breakout · once a day"
+            >
+                {body}
+            </AlertSection>
+        );
 
     return (
         <div className="min-h-screen bg-[#020617] text-foreground selection:bg-primary/30 font-sans">

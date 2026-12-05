@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, BellRing, Loader2, RefreshCw } from "lucide-react";
+import { Activity, AlertCircle, BellRing, Briefcase, Coins, Crosshair, Layers, Loader2, RefreshCw, TrendingUp, Zap } from "lucide-react";
+import { AlertSection } from "@/components/alerts/AlertSection";
 import { getApiUrl } from "@/config/api";
 import { useLiveData } from "@/hooks/useLiveData";
 import { EtfStrengthSection } from "@/pages/EtfScreener";
@@ -61,8 +62,7 @@ function NiftySignal() {
     const band = niftyBand(value);
 
     return (
-        <section className="mt-10">
-            <h2 className="text-xl font-bold tracking-tight text-white mb-1">NIFTY</h2>
+        <AlertSection id="nifty" title="NIFTY" icon={TrendingUp} badge={band.label} summary={`ML_ABOVE ${value.toFixed(2)}${latest.date ? ` · ${latest.date}` : ""}`}>
             <p className="text-[13px] text-muted-foreground/60 mb-4">
                 From ML_ABOVE (the Model line on the dashboard){latest.date ? ` · ${latest.date}` : ""}
                 {latest.nifty50_close ? ` · NIFTY close ₹${fmt(latest.nifty50_close)}` : ""}
@@ -82,7 +82,7 @@ function NiftySignal() {
                     </div>
                 ))}
             </div>
-        </section>
+        </AlertSection>
     );
 }
 
@@ -107,8 +107,7 @@ function GoldSilverSignal() {
     });
 
     return (
-        <section className="mt-10">
-            <h2 className="text-xl font-bold tracking-tight text-white mb-1">Gold / Silver Ratio</h2>
+        <AlertSection id="gold-silver" title="Gold / Silver Ratio" icon={Coins} badge={data ? `${data.ratio.toFixed(2)} · ${GSR_BANDS.find((b) => b.test(data.ratio))!.label}` : undefined} summary="Gold ÷ Silver price · fetched once a day">
             {isLoading ? (
                 <Loader2 className="w-6 h-6 text-primary animate-spin my-6" />
             ) : isError || !data ? (
@@ -139,7 +138,7 @@ function GoldSilverSignal() {
                     );
                 })()
             )}
-        </section>
+        </AlertSection>
     );
 }
 
@@ -164,8 +163,7 @@ function Intraday925() {
         .sort((a, b) => b.abovePct - a.abovePct);
 
     return (
-        <section className="mt-10">
-            <h2 className="text-xl font-bold tracking-tight text-white mb-1">Intraday · 9:25 AM</h2>
+        <AlertSection id="intraday-925" title="Intraday · 9:25 AM" icon={Zap} badge={snap ? rows.length : undefined} summary={`More than ${INTRADAY_ABOVE_PCT}% above resistance at 9:25 AM · once a day`}>
             <p className="text-[13px] text-muted-foreground/60 mb-4">
                 Stocks trading more than {INTRADAY_ABOVE_PCT}% above resistance at 9:25 AM (Breakout Board, latest session). Checked once a day.
             </p>
@@ -199,7 +197,7 @@ function Intraday925() {
                     </table>
                 </div>
             )}
-        </section>
+        </AlertSection>
     );
 }
 
@@ -229,8 +227,7 @@ function FnoDoubledFromLow() {
     const rows = data?.stocks ?? [];
 
     return (
-        <section className="mt-10">
-            <h2 className="text-xl font-bold tracking-tight text-white mb-1">F&amp;O · 2× from 52-Week Low</h2>
+        <AlertSection id="fno-2x" title="F&O · 2× from 52-Week Low" icon={Activity} badge={data ? rows.length : undefined} summary="F&O stocks up 100%+ from their 52-week low · once a day">
             <p className="text-[13px] text-muted-foreground/60 mb-4">
                 F&amp;O stocks trading at {data?.minMultiple ?? 2}× or more of their 52-week low (up 100%+ from the low).
                 {data ? ` ${rows.length} of ${data.fnoCount} F&O stocks · checked ${when(data.checkedAt)}` : ""} · Updated once a day.
@@ -282,9 +279,218 @@ function FnoDoubledFromLow() {
                     </table>
                 </div>
             )}
-        </section>
+        </AlertSection>
     );
 }
+
+type OpenTrade = { id: string; date: string; buyPrice: number | null; currentPrice: number | null; targetPrice: number | null; gainPct: number | null };
+
+function OpenTradesTable({ title, trades }: { title: string; trades: OpenTrade[] }) {
+    const avg = trades.filter((t) => t.gainPct !== null);
+    const avgPct = avg.length ? avg.reduce((a, t) => a + (t.gainPct as number), 0) / avg.length : null;
+    return (
+        <div className="mb-6">
+            <div className="flex items-baseline gap-3 mb-2">
+                <h3 className="text-sm font-black uppercase tracking-widest text-white/80">{title}</h3>
+                <span className="text-xs text-muted-foreground">
+                    {trades.length} open
+                    {avgPct !== null && (
+                        <>
+                            {" · average "}
+                            <span className={avgPct >= 0 ? "text-emerald-300 font-bold" : "text-rose-300 font-bold"}>
+                                {avgPct >= 0 ? "+" : ""}{avgPct.toFixed(2)}%
+                            </span>
+                        </>
+                    )}
+                </span>
+            </div>
+            {trades.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-3">No open trades.</p>
+            ) : (
+                <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0f172a]/50">
+                    <table className="w-full text-sm min-w-[640px]">
+                        <thead className="text-[11px] font-black text-white/60 uppercase tracking-widest">
+                            <tr className="border-b border-white/10">
+                                <th className="px-3 py-3 text-left">Gain / Loss</th>
+                                <th className="px-3 py-3 text-left">Stock</th>
+                                <th className="px-3 py-3 text-left">Initiated</th>
+                                <th className="px-3 py-3 text-right">Buy</th>
+                                <th className="px-3 py-3 text-right">Current</th>
+                                <th className="px-3 py-3 text-right">Target</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {trades.map((t) => (
+                                <tr key={`${t.id}-${t.date}`} className="border-b border-white/5 hover:bg-white/[0.03]">
+                                    <td className={`px-3 py-2.5 text-left tabular-nums font-black ${
+                                        t.gainPct === null ? "text-white/40" : t.gainPct >= 0 ? "text-emerald-300" : "text-rose-300"
+                                    }`}>
+                                        {t.gainPct === null ? "—" : `${t.gainPct >= 0 ? "+" : ""}${t.gainPct.toFixed(2)}%`}
+                                    </td>
+                                    <td className="px-3 py-2.5 font-black text-white">{t.id}</td>
+                                    <td className="px-3 py-2.5 text-white/70 whitespace-nowrap">{t.date || "—"}</td>
+                                    <td className="px-3 py-2.5 text-right tabular-nums text-white/80">₹{fmt(t.buyPrice)}</td>
+                                    <td className="px-3 py-2.5 text-right tabular-nums font-bold text-white">₹{fmt(t.currentPrice)}</td>
+                                    <td className="px-3 py-2.5 text-right tabular-nums text-white/70">₹{fmt(t.targetPrice)}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </div>
+    );
+}
+
+/** Open Short Term and Positional trades with their gain/loss (/api/open-trades, read once a day) */
+/** Open Short Term and Positional trades: the same data the Short Term Trades and Positional Trades
+ *  pages show (their "Open" tab), so the numbers always match those pages. */
+function OpenTrades() {
+    const { exitTargetScreener, weeklyRecommendation, isLoading } = useLiveData();
+    const num = (v: unknown) => {
+        const n = parseFloat(String(v ?? "").replace(/,/g, "").replace(/%/g, "").trim());
+        return Number.isFinite(n) ? n : null;
+    };
+    // Same OPEN test as the two screeners' "Open" tab
+    const toOpen = (list: any[] | undefined, dateKey: "date" | "entryDate"): OpenTrade[] =>
+        (list || [])
+            .filter((x) => String(x.status || "").trim().toUpperCase() === "OPEN")
+            .map((x) => ({
+                id: String(x.id || ""),
+                date: String(x[dateKey] || x.date || ""),
+                buyPrice: num(x.buyPrice),
+                currentPrice: num(x.currentPrice),
+                targetPrice: num(x.targetPrice),
+                gainPct: num(x.profit),
+            }))
+            .sort((a, b) => (b.gainPct ?? -Infinity) - (a.gainPct ?? -Infinity));
+    const shortTerm = toOpen(exitTargetScreener, "date");
+    const positional = toOpen(weeklyRecommendation, "entryDate");
+    const ready = !isLoading || shortTerm.length > 0 || positional.length > 0;
+
+    return (
+        <AlertSection
+            id="open-trades"
+            title="Open Trades"
+            icon={Briefcase}
+            badge={ready ? `${shortTerm.length} short term · ${positional.length} positional` : undefined}
+            summary="Same as the Short Term and Positional Trades pages' Open tab"
+        >
+            {!ready ? (
+                <Loader2 className="w-6 h-6 text-primary animate-spin my-6" />
+            ) : (
+                <>
+                    <OpenTradesTable title="Short Term Trades" trades={shortTerm} />
+                    <OpenTradesTable title="Positional Trades" trades={positional} />
+                </>
+            )}
+        </AlertSection>
+    );
+}
+
+type PossibleTrades = {
+    tab: string;
+    columns: { col: string; label: string }[];
+    entryColumn: string;
+    dateColumn: string | null;
+    nearEntryPct: number;
+    days: number;
+    rows: { cells: string[]; symbol: string; currentPrice: number | null; priceSource: "live" | "eod" | null; distancePct: number | null; nearEntry: boolean }[];
+    checkedAt: string;
+};
+
+/** Possible positional trades from the backtest trades tab (last 30 days), with current price vs entry (H) */
+function PossibleTrades() {
+    const { data, isLoading, isError } = useQuery<PossibleTrades>({
+        queryKey: ["possible-trades"],
+        queryFn: async () => {
+            const res = await fetch(getApiUrl("/api/possible-trades"));
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+        },
+        staleTime: 60 * 60 * 1000,
+        refetchOnWindowFocus: false,
+    });
+    const rows = data?.rows ?? [];
+    const near = rows.filter((r) => r.nearEntry).length;
+    const entryIdx = data ? data.columns.findIndex((c) => c.col === data.entryColumn) : -1;
+
+    return (
+        <AlertSection
+            id="possible-trades"
+            title="Possible Positional Trades"
+            icon={Crosshair}
+            badge={data ? `${rows.length}${near ? ` · ${near} near entry` : ""}` : undefined}
+            summary={data ? `${data.tab} · last ${data.days} days · highlighted when within ${data.nearEntryPct}% of the entry (column ${data.entryColumn}) · once a day` : "Backtest trades · last 30 days · once a day"}
+        >
+            {isLoading ? (
+                <Loader2 className="w-6 h-6 text-primary animate-spin my-6" />
+            ) : isError || !data ? (
+                <p className="text-sm text-muted-foreground py-6">Possible trades couldn't be loaded. Please try again later.</p>
+            ) : rows.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-6">No trades in the last {data.days} days.</p>
+            ) : (
+                <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0f172a]/50">
+                    <table className="w-full text-sm min-w-[900px]">
+                        <thead className="text-[11px] font-black text-white/60 uppercase tracking-widest">
+                            <tr className="border-b border-white/10">
+                                {data.columns.map((c) => (
+                                    <th key={c.col} className={`px-3 py-3 text-left whitespace-nowrap ${c.col === data.entryColumn ? "text-amber-300" : ""}`}>
+                                        {c.label}
+                                    </th>
+                                ))}
+                                <th className="px-3 py-3 text-right whitespace-nowrap">Current</th>
+                                <th className="px-3 py-3 text-right whitespace-nowrap">vs Entry</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows.map((r, i) => (
+                                <tr
+                                    key={`${r.symbol}-${i}`}
+                                    className={`border-b border-white/5 ${r.nearEntry ? "bg-amber-500/15 hover:bg-amber-500/20" : "hover:bg-white/[0.03]"}`}
+                                >
+                                    {r.cells.map((v, j) => (
+                                        <td
+                                            key={j}
+                                            className={`px-3 py-2.5 whitespace-nowrap ${j === entryIdx ? "font-black text-amber-300 tabular-nums" : j === 1 ? "font-black text-white" : "text-white/80"}`}
+                                        >
+                                            {v || "—"}
+                                        </td>
+                                    ))}
+                                    <td className="px-3 py-2.5 text-right tabular-nums">
+                                        {r.currentPrice ? (
+                                            <>
+                                                <span className="font-bold text-white">₹{fmt(r.currentPrice)}</span>
+                                                <p className="text-[10px] text-muted-foreground">{r.priceSource === "live" ? "Live" : "EOD"}</p>
+                                            </>
+                                        ) : (
+                                            <span className="text-white/30">—</span>
+                                        )}
+                                    </td>
+                                    <td className={`px-3 py-2.5 text-right tabular-nums font-bold ${r.nearEntry ? "text-amber-300" : "text-white/60"}`}>
+                                        {r.distancePct === null ? "—" : `${r.distancePct >= 0 ? "+" : ""}${r.distancePct.toFixed(2)}%`}
+                                        {r.nearEntry && <p className="text-[10px] font-black uppercase tracking-wider">Near entry</p>}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </AlertSection>
+    );
+}
+
+const SECTION_LINKS = [
+    { id: "fno-ema", label: "F&O near EMA" },
+    { id: "nifty", label: "NIFTY" },
+    { id: "gold-silver", label: "Gold / Silver" },
+    { id: "etf-strength", label: "ETF Strength" },
+    { id: "intraday-925", label: "Intraday 9:25" },
+    { id: "fno-2x", label: "F&O 2× from Low" },
+    { id: "open-trades", label: "Open Trades" },
+    { id: "possible-trades", label: "Possible Trades" },
+];
 
 /** Admin-only: F&O stocks from Accumulation Scan 2.0 trading near their weekly EMA 9 / EMA 20. */
 export function AlertsScreener() {
@@ -322,92 +528,109 @@ export function AlertsScreener() {
                         <BellRing className="w-7 h-7 text-rose-400" />
                         Alerts
                     </h1>
-                    <p className="text-[15px] text-muted-foreground mb-1">
-                        F&amp;O stocks from Accumulation Scan 2.0 whose current price is within {data?.nearEmaPct ?? 2}% of the
-                        weekly EMA 9 or EMA 20.
-                    </p>
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                        <p className="text-[13px] text-muted-foreground/60">
-                            Checked once per trading day after the close (3:45 PM IST). Newest first.
-                        </p>
+                    <p className="text-[15px] text-muted-foreground mb-3">Admin signals, each refreshed once a day. Click a section's title to collapse or expand it.</p>
+                    <nav className="flex flex-wrap gap-2">
+                        {SECTION_LINKS.map((l) => (
+                            <a
+                                key={l.id}
+                                href={`#${l.id}`}
+                                className="px-3 py-1.5 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-white/70 hover:border-primary/40 hover:text-primary transition-colors"
+                            >
+                                {l.label}
+                            </a>
+                        ))}
+                    </nav>
+                </div>
+
+                <div className="space-y-4">
+                <AlertSection
+                    id="fno-ema"
+                    title="F&O near Weekly EMA"
+                    icon={BellRing}
+                    badge={data ? alerts.length : undefined}
+                    summary={`F&O stocks from Accumulation Scan 2.0 within ${data?.nearEmaPct ?? 2}% of weekly EMA 9 / EMA 20 · checked after 3:45 PM IST on trading days`}
+                    actions={
                         <button
                             onClick={checkNow}
                             disabled={checking || isError}
                             className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 text-xs font-bold text-white/80 hover:bg-white/10 disabled:opacity-50 transition-colors"
                         >
                             <RefreshCw className={`w-3.5 h-3.5 ${checking ? "animate-spin" : ""}`} />
-                            {checking ? "Checking…" : "Check now"}
+                            <span className="hidden sm:inline">{checking ? "Checking…" : "Check now"}</span>
                         </button>
-                    </div>
-                </div>
-
-                {isLoading ? (
-                    <div className="flex flex-col items-center justify-center py-24 gap-4 bg-[#0f172a]/50 border border-white/5 rounded-xl">
-                        <Loader2 className="w-8 h-8 text-primary animate-spin" />
-                    </div>
-                ) : isError ? (
-                    <div className="flex flex-col items-center justify-center py-24 text-center bg-[#0f172a]/50 border border-white/5 rounded-xl">
-                        <AlertCircle className="w-12 h-12 text-muted-foreground/30 mb-3" />
-                        <h3 className="text-sm font-black text-white mb-1 uppercase tracking-widest">Alerts unavailable</h3>
-                        <p className="text-xs text-muted-foreground max-w-md">Alerts couldn't be loaded. Please try again later.</p>
-                    </div>
-                ) : alerts.length === 0 ? (
-                    <div className="py-20 text-center bg-[#0f172a]/50 border border-white/5 rounded-xl text-sm text-muted-foreground">
-                        No alerts yet. Use "Check now", or the next check runs after 3:45 PM IST on a trading day.
-                    </div>
-                ) : (
-                    <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0f172a]/50">
-                        <table className="w-full text-sm min-w-[860px]">
-                            <thead className="text-[11px] font-black text-white/60 uppercase tracking-widest">
-                                <tr className="border-b border-white/10">
-                                    <th className="px-3 py-3 text-left">Date &amp; Time (IST)</th>
-                                    <th className="px-3 py-3 text-left">Stock</th>
-                                    <th className="px-3 py-3 text-left">Near</th>
-                                    <th className="px-3 py-3 text-right">Price</th>
-                                    <th className="px-3 py-3 text-right">EMA 9 (W)</th>
-                                    <th className="px-3 py-3 text-right">EMA 20 (W)</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {alerts.map((a) => (
-                                    <tr key={a.id} className="border-b border-white/5 hover:bg-white/[0.03]">
-                                        <td className="px-3 py-2.5 whitespace-nowrap tabular-nums text-white/80">{when(a.createdAt)}</td>
-                                        <td className="px-3 py-2.5">
-                                            <div className="flex items-center gap-2">
-                                                <span className="font-black text-white">{a.symbol}</span>
-                                                <span className="px-1.5 py-0.5 rounded border border-sky-500/30 bg-sky-500/10 text-sky-300 text-[10px] font-bold tracking-wider">F&amp;O</span>
-                                            </div>
-                                            {a.name && <p className="text-[11px] text-muted-foreground">{a.name}</p>}
-                                        </td>
-                                        <td className="px-3 py-2.5">
-                                            <span className="text-xs font-bold text-amber-300">{a.nearEma}</span>
-                                        </td>
-                                        <td className="px-3 py-2.5 text-right tabular-nums">
-                                            <span className="font-bold text-white">₹{fmt(a.price)}</span>
-                                            <p className="text-[10px] text-muted-foreground">
-                                                {a.priceSource === "current" ? "Day's close" : `EOD close${a.eodDate ? ` · ${a.eodDate}` : ""}`}
-                                            </p>
-                                        </td>
-                                        <td className="px-3 py-2.5 text-right tabular-nums">
-                                            ₹{fmt(a.ema9)}
-                                            <p className={`text-[10px] ${a.nearEma.includes("EMA 9") ? "text-amber-300 font-bold" : "text-muted-foreground"}`}>{pct(a.distance9Pct)}</p>
-                                        </td>
-                                        <td className="px-3 py-2.5 text-right tabular-nums">
-                                            ₹{fmt(a.ema20)}
-                                            <p className={`text-[10px] ${a.nearEma.includes("EMA 20") ? "text-amber-300 font-bold" : "text-muted-foreground"}`}>{pct(a.distance20Pct)}</p>
-                                        </td>
+                    }
+                >
+                    {isLoading ? (
+                        <div className="flex flex-col items-center justify-center py-10 gap-4">
+                            <Loader2 className="w-8 h-8 text-primary animate-spin" />
+                        </div>
+                    ) : isError ? (
+                        <div className="flex flex-col items-center justify-center py-10 text-center">
+                            <AlertCircle className="w-12 h-12 text-muted-foreground/30 mb-3" />
+                            <h3 className="text-sm font-black text-white mb-1 uppercase tracking-widest">Alerts unavailable</h3>
+                            <p className="text-xs text-muted-foreground max-w-md">Alerts couldn't be loaded. Please try again later.</p>
+                        </div>
+                    ) : alerts.length === 0 ? (
+                        <div className="py-8 text-center text-sm text-muted-foreground">
+                            No alerts yet. Use "Check now", or the next check runs after 3:45 PM IST on a trading day.
+                        </div>
+                    ) : (
+                        <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0f172a]/50">
+                            <table className="w-full text-sm min-w-[860px]">
+                                <thead className="text-[11px] font-black text-white/60 uppercase tracking-widest">
+                                    <tr className="border-b border-white/10">
+                                        <th className="px-3 py-3 text-left">Date &amp; Time (IST)</th>
+                                        <th className="px-3 py-3 text-left">Stock</th>
+                                        <th className="px-3 py-3 text-left">Near</th>
+                                        <th className="px-3 py-3 text-right">Price</th>
+                                        <th className="px-3 py-3 text-right">EMA 9 (W)</th>
+                                        <th className="px-3 py-3 text-right">EMA 20 (W)</th>
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
+                                </thead>
+                                <tbody>
+                                    {alerts.map((a) => (
+                                        <tr key={a.id} className="border-b border-white/5 hover:bg-white/[0.03]">
+                                            <td className="px-3 py-2.5 whitespace-nowrap tabular-nums text-white/80">{when(a.createdAt)}</td>
+                                            <td className="px-3 py-2.5">
+                                                <div className="flex items-center gap-2">
+                                                    <span className="font-black text-white">{a.symbol}</span>
+                                                    <span className="px-1.5 py-0.5 rounded border border-sky-500/30 bg-sky-500/10 text-sky-300 text-[10px] font-bold tracking-wider">F&amp;O</span>
+                                                </div>
+                                                {a.name && <p className="text-[11px] text-muted-foreground">{a.name}</p>}
+                                            </td>
+                                            <td className="px-3 py-2.5">
+                                                <span className="text-xs font-bold text-amber-300">{a.nearEma}</span>
+                                            </td>
+                                            <td className="px-3 py-2.5 text-right tabular-nums">
+                                                <span className="font-bold text-white">₹{fmt(a.price)}</span>
+                                                <p className="text-[10px] text-muted-foreground">
+                                                    {a.priceSource === "current" ? "Day's close" : `EOD close${a.eodDate ? ` · ${a.eodDate}` : ""}`}
+                                                </p>
+                                            </td>
+                                            <td className="px-3 py-2.5 text-right tabular-nums">
+                                                ₹{fmt(a.ema9)}
+                                                <p className={`text-[10px] ${a.nearEma.includes("EMA 9") ? "text-amber-300 font-bold" : "text-muted-foreground"}`}>{pct(a.distance9Pct)}</p>
+                                            </td>
+                                            <td className="px-3 py-2.5 text-right tabular-nums">
+                                                ₹{fmt(a.ema20)}
+                                                <p className={`text-[10px] ${a.nearEma.includes("EMA 20") ? "text-amber-300 font-bold" : "text-muted-foreground"}`}>{pct(a.distance20Pct)}</p>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </AlertSection>
 
                 <NiftySignal />
                 <GoldSilverSignal />
                 <EtfStrengthSection />
                 <Intraday925 />
                 <FnoDoubledFromLow />
+                <OpenTrades />
+                <PossibleTrades />
+                </div>
 
                 <p className="mt-8 pt-6 border-t border-white/5 text-[11px] text-muted-foreground/60 leading-relaxed max-w-5xl">
                     Alerts are generated algorithmically for internal review and are not a recommendation to buy, sell or hold any security.
