@@ -91,6 +91,17 @@ const screenerOptions = [
         isPaid: isPaidScreener("/screeners/accumulation-v2")
     },
     {
+        path: "/screeners/etf-obv",
+        label: "ETF OBV",
+        description: "Every ETF with its weekly OBV status, weekly and daily RSI and weekly EMA 9 / EMA 20. Updated daily.",
+        icon: BarChart2,
+        color: "text-violet-400",
+        bgColor: "bg-violet-400/10",
+        borderColor: "group-hover:border-violet-400/50",
+        gradient: "from-violet-400/20 to-transparent",
+        isPaid: isPaidScreener("/screeners/etf-obv")
+    },
+    {
         path: "/screeners/alerts",
         label: "Alerts",
         description: "F&O stocks from Accumulation Scan 2.0 trading near their weekly EMA 9 or EMA 20, with the date and time of each alert.",

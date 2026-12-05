@@ -85,6 +85,63 @@ function NiftySignal() {
     );
 }
 
+// Gold/Silver ratio bands (gold price ÷ silver price)
+const GSR_BANDS: { test: (v: number) => boolean; label: string; detail: string; tone: string }[] = [
+    { test: (v) => v < 45, label: "Exit", detail: "Below 45", tone: "border-rose-500/40 bg-rose-500/10 text-rose-300" },
+    { test: (v) => v >= 45 && v <= 80, label: "Hold", detail: "45 – 80", tone: "border-white/15 bg-white/5 text-white/80" },
+    { test: (v) => v > 80, label: "Buy Silver BeES", detail: "Above 80", tone: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300" },
+];
+
+/** Gold/Silver ratio from /api/gold-silver-ratio (fetched from the internet once a day) */
+function GoldSilverSignal() {
+    const { data, isLoading, isError } = useQuery<{ ratio: number; gold: number; silver: number; priceTime: string | null; source: string; stale?: boolean }>({
+        queryKey: ["gold-silver-ratio"],
+        queryFn: async () => {
+            const res = await fetch(getApiUrl("/api/gold-silver-ratio"));
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+        },
+        staleTime: 60 * 60 * 1000,
+        refetchOnWindowFocus: false,
+    });
+
+    return (
+        <section className="mt-10">
+            <h2 className="text-xl font-bold tracking-tight text-white mb-1">Gold / Silver Ratio</h2>
+            {isLoading ? (
+                <Loader2 className="w-6 h-6 text-primary animate-spin my-6" />
+            ) : isError || !data ? (
+                <p className="text-sm text-muted-foreground my-4">The Gold/Silver ratio couldn't be loaded. Please try again later.</p>
+            ) : (
+                (() => {
+                    const band = GSR_BANDS.find((b) => b.test(data.ratio))!;
+                    return (
+                        <>
+                            <p className="text-[13px] text-muted-foreground/60 mb-4">
+                                Gold ${fmt(data.gold)} ÷ Silver ${fmt(data.silver)} per oz
+                                {data.priceTime ? ` · prices as of ${when(data.priceTime)}` : ""} · {data.source}
+                                {data.stale ? " · could not refresh today" : ""}
+                            </p>
+                            <div className={`rounded-xl border p-5 mb-4 ${band.tone}`}>
+                                <p className="text-[11px] font-bold uppercase tracking-widest opacity-70 mb-1">Ratio {data.ratio.toFixed(2)}</p>
+                                <p className="text-2xl font-black tracking-tight">{band.label}</p>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2">
+                                {GSR_BANDS.map((b) => (
+                                    <div key={b.label} className={`rounded-lg border px-3 py-2 text-xs ${b === band ? b.tone + " font-bold" : "border-white/5 text-muted-foreground"}`}>
+                                        <p className="font-mono text-[10px] opacity-70">{b.detail}</p>
+                                        <p>{b.label}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </>
+                    );
+                })()
+            )}
+        </section>
+    );
+}
+
 /** Admin-only: F&O stocks from Accumulation Scan 2.0 trading near their weekly EMA 9 / EMA 20. */
 export function AlertsScreener() {
     const { data, isLoading, isError } = useQuery<{ alerts: Alert[]; nearEmaPct: number; error?: string }>({
@@ -203,6 +260,7 @@ export function AlertsScreener() {
                 )}
 
                 <NiftySignal />
+                <GoldSilverSignal />
 
                 <p className="mt-8 pt-6 border-t border-white/5 text-[11px] text-muted-foreground/60 leading-relaxed max-w-5xl">
                     Alerts are generated algorithmically for internal review and are not a recommendation to buy, sell or hold any security.

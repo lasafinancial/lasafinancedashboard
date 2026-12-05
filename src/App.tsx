@@ -27,6 +27,7 @@ import BreakoutBoardV1 from "@/pages/BreakoutBoardV1";
 import NewBreakouts from "@/pages/NewBreakouts";
 import AccumulationScanV2 from "@/pages/AccumulationScanV2";
 import AlertsScreener from "@/pages/AlertsScreener";
+import EtfScreener from "@/pages/EtfScreener";
 import NiftyAnalysis from "@/pages/NiftyAnalysis";
 import ExitTargetScreener from "@/pages/ExitTargetScreener";
 import WeeklyRecommendationScreener from "@/pages/WeeklyRecommendationScreener";
@@ -229,6 +230,7 @@ const AppContent = () => {
             <Route path="/screeners/obv-accumulation" element={<Navigate to="/screeners/accumulation-v2" replace />} />
             <Route path="/screeners/accumulation-v2" element={<ProtectedRoute allowAnonymous><AccumulationScanV2 /></ProtectedRoute>} />
             <Route path="/screeners/alerts" element={<AdminRoute><AlertsScreener /></AdminRoute>} />
+            <Route path="/screeners/etf-obv" element={<ProtectedRoute allowAnonymous><EtfScreener /></ProtectedRoute>} />
             <Route path="/screeners/recommendations" element={<ProtectedRoute allowAnonymous><ExitTargetScreener /></ProtectedRoute>} />
             <Route path="/screeners/weekly-recommendations" element={<ProtectedRoute allowAnonymous><WeeklyRecommendationScreener /></ProtectedRoute>} />
             <Route path="/screeners/52-week-high" element={<ProtectedRoute allowAnonymous><Week52High /></ProtectedRoute>} />

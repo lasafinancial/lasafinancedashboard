@@ -33,6 +33,8 @@ const HEADERS = {
 // Debt instruments aren't shown: liquid ETFs, gilt / G-Sec ETFs and government bonds (IDs ending -GS),
 // matched on the symbol or the stock name
 const EXCLUDE = /LIQUID|GILT|G-?SEC|-GS\b/i;
+// ETFs: BEES or ETF in the symbol or the stock name (same test as the scan's "ETF only" filter)
+const IS_ETF = /BEES|ETF/i;
 
 let cached = null;
 let cachedDayKey = null; // IST date the cached copy was read on
@@ -113,7 +115,33 @@ export function buildAccumulationV2(values) {
   }
 
   stocks.sort((a, b) => a.id.localeCompare(b.id));
-  return { asOf: latestDate, period: col.period, dates, totalStocks: bySymbol.size, rowCount: rows.length, stocks };
+
+  // Every ETF in the latest period, whatever its OBV status (for the ETF screener)
+  const etfs = [];
+  for (const [id, list] of bySymbol) {
+    const latest = list[list.length - 1];
+    const name = str(get(latest, 'name'));
+    if (str(get(latest, 'date')) !== latestDate || !IS_ETF.test(`${id} ${name}`) || EXCLUDE.test(`${id} ${name}`)) continue;
+    const prev = list.length > 1 ? list[list.length - 2] : null;
+    etfs.push({
+      id,
+      name,
+      close: num(get(latest, 'close')),
+      closeSeries: list.map((r) => ({ date: str(get(r, 'date')), close: num(get(r, 'close')) })),
+      obvSignal: str(get(latest, 'obvSignal')).toUpperCase(),
+      breakout: str(get(latest, 'breakout')).toUpperCase(),
+      // OBV signal changed this period (e.g. DISTRIBUTION -> ACCUMULATION)
+      signalChanged: prev ? str(get(prev, 'obvSignal')).toUpperCase() !== str(get(latest, 'obvSignal')).toUpperCase() : false,
+      ema9: num(get(latest, 'ema9')),
+      ema20: num(get(latest, 'ema20')),
+      trend10d: str(get(latest, 'trend')).toUpperCase(),
+      weeklyRsi: num(get(latest, 'weeklyRsi')),
+      dailyRsi: num(get(latest, 'dailyRsi')),
+    });
+  }
+  etfs.sort((a, b) => a.id.localeCompare(b.id));
+
+  return { asOf: latestDate, period: col.period, dates, totalStocks: bySymbol.size, rowCount: rows.length, stocks, etfs };
 }
 
 // The tab is rewritten one stock at a time from the top, so a read during a rewrite holds only
@@ -180,12 +208,8 @@ async function readSheet() {
   // Fewer stocks than a copy already known to be good: treat as a partial read too
   const shrunk = cached?.complete && second.totalStocks < cached.totalStocks * 0.9;
   const eod = await readEodCloses(sheets);
-  const stocks = second.stocks.map((s) => ({
-    ...s,
-    eodClose: eod[s.id]?.close ?? null,
-    eodDate: eod[s.id]?.date ?? null,
-  }));
-  return { ...second, stocks, complete: settled && !shrunk };
+  const withEod = (s) => ({ ...s, eodClose: eod[s.id]?.close ?? null, eodDate: eod[s.id]?.date ?? null });
+  return { ...second, stocks: second.stocks.map(withEod), etfs: second.etfs.map(withEod), complete: settled && !shrunk };
 }
 
 /** The scan's data: today's cached copy, or a fresh read (also used by /api/accumulation-alerts). */
@@ -226,7 +250,7 @@ export async function getAccumulationData() {
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=600');
   try {
-    const data = await getAccumulationData();
+    const { etfs, ...data } = await getAccumulationData(); // ETFs are served by /api/etf-obv
     if (!data.complete) res.setHeader('Cache-Control', 'public, s-maxage=60');
     return res.status(200).json(data);
   } catch (error) {

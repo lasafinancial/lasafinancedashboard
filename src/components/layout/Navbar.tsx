@@ -310,6 +310,16 @@ const Navbar = ({ selectedCountry, onCountryChange }: NavbarProps) => {
                           <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Weekly OBV Accumulation</span>
                         </div>
                       </Link>
+                      <Link
+                        to="/screeners/etf-obv"
+                        onClick={() => setIsScreenersOpen(false)}
+                        className="block px-3 py-2.5 rounded-lg hover:bg-primary/10 transition-colors group/item mt-1 text-left"
+                      >
+                        <div className="flex flex-col">
+                          <span className="text-sm font-semibold flex items-center gap-2 whitespace-nowrap">ETF OBV <ScreenerTierBadge path="/screeners/etf-obv" /></span>
+                          <span className="text-[10px] text-muted-foreground uppercase tracking-wider">All ETFs · Weekly OBV</span>
+                        </div>
+                      </Link>
                       {isAdmin && (
                       <Link
                         to="/screeners/alerts"
@@ -631,6 +641,7 @@ const Navbar = ({ selectedCountry, onCountryChange }: NavbarProps) => {
                               <Link to="/screeners/intraday-breakout-scanner" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Mean Reversion</Link>
 
                               <Link to="/screeners/accumulation-v2" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Accumulation Scan 2.0</Link>
+                              <Link to="/screeners/etf-obv" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">ETF OBV</Link>
                               {isAdmin && <Link to="/screeners/alerts" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Alerts</Link>}
                               {isAdmin && <Link to="/screeners/nifty-analysis" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Optics</Link>}
                               <Link to="/screeners/52-week-high" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">52 Week High</Link>
