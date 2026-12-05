@@ -28,7 +28,7 @@ const colIdx = (c) => [...c].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0
 
 const MONTHS = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
 /** 2026-11-20, 20-Nov-2026, 20 Nov 2026, 20/11/2026 (day first) -> Date, else null */
-function parseDate(v) {
+export function parseDate(v) {
   const s = str(v);
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
   if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));

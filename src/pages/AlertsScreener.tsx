@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, AlertCircle, BellRing, Briefcase, Coins, Crosshair, Layers, Loader2, RefreshCw, TrendingUp, Zap } from "lucide-react";
+import { Activity, AlertCircle, BellRing, Briefcase, CalendarDays, Coins, Crosshair, Layers, Loader2, RefreshCw, TrendingUp, Zap } from "lucide-react";
 import { AlertSection } from "@/components/alerts/AlertSection";
 import { getApiUrl } from "@/config/api";
 import { useLiveData } from "@/hooks/useLiveData";
@@ -411,7 +411,12 @@ function PossibleTrades() {
         staleTime: 60 * 60 * 1000,
         refetchOnWindowFocus: false,
     });
-    const rows = data?.rows ?? [];
+    // Near-entry rows first (closest to the entry first), then the rest in the server's newest-first order
+    const rows = useMemo(() => {
+        const all = data?.rows ?? [];
+        const nearRows = all.filter((r) => r.nearEntry).sort((a, b) => Math.abs(a.distancePct ?? 0) - Math.abs(b.distancePct ?? 0));
+        return [...nearRows, ...all.filter((r) => !r.nearEntry)];
+    }, [data]);
     const near = rows.filter((r) => r.nearEntry).length;
     const entryIdx = data ? data.columns.findIndex((c) => c.col === data.entryColumn) : -1;
 
@@ -481,6 +486,135 @@ function PossibleTrades() {
     );
 }
 
+// Daily EMA over closes (oldest first): seeded with the simple average of the first `period` closes
+function ema(closes: number[], period: number): number | null {
+    if (closes.length < period) return null;
+    const k = 2 / (period + 1);
+    let e = closes.slice(0, period).reduce((a, b) => a + b, 0) / period;
+    for (let i = period; i < closes.length; i++) e = closes[i] * k + e * (1 - k);
+    return e;
+}
+
+const NEAR_DAILY_EMA_PCT = 2;
+
+/** Possible daily trades: last 15 days of the sheet tab, with daily EMA 9 / EMA 20 from EOD daily closes */
+function PossibleDailyTrades() {
+    const { stockData } = useLiveData();
+    const { data, isLoading, isError } = useQuery<{
+        tab: string;
+        labels: { date: string; id: string; close: string };
+        days: number;
+        rows: { date: string; id: string; close: number | null }[];
+        checkedAt: string;
+    }>({
+        queryKey: ["possible-daily-trades"],
+        queryFn: async () => {
+            const res = await fetch(getApiUrl("/api/possible-daily-trades"));
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            return res.json();
+        },
+        staleTime: 60 * 60 * 1000,
+        refetchOnWindowFocus: false,
+    });
+
+    // Per symbol: daily EMA 9 / EMA 20 from the EOD daily closes, and the current price (live, else last close)
+    const bySymbol = useMemo(() => {
+        const map = new Map<string, { ema9: number | null; ema20: number | null; price: number | null; label: string }>();
+        for (const s of (stockData || []) as any[]) {
+            const hist = (s.history || []).filter((h: any) => typeof h.price === "number" && h.price > 0);
+            const daily = hist.filter((h: any) => !h.isLive).map((h: any) => h.price as number);
+            const last = hist[hist.length - 1];
+            const price = typeof s.price === "number" && s.price > 0 ? s.price : last?.price ?? null;
+            map.set(String(s.symbol || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), {
+                ema9: ema(daily, 9),
+                ema20: ema(daily, 20),
+                price,
+                label: last?.isLive ? "Live" : String(last?.date ?? "").replace(/\s*\(LIVE\)/i, ""),
+            });
+        }
+        return map;
+    }, [stockData]);
+
+    const rows = useMemo(() => {
+        const list = (data?.rows ?? []).map((r) => {
+            const m = bySymbol.get(r.id.replace(/[^A-Z0-9]/g, ""));
+            const price = m?.price ?? null;
+            const d9 = price && m?.ema9 ? ((price - m.ema9) / m.ema9) * 100 : null;
+            const d20 = price && m?.ema20 ? ((price - m.ema20) / m.ema20) * 100 : null;
+            const near9 = d9 !== null && Math.abs(d9) <= NEAR_DAILY_EMA_PCT;
+            const near20 = d20 !== null && Math.abs(d20) <= NEAR_DAILY_EMA_PCT;
+            return { ...r, ema9: m?.ema9 ?? null, ema20: m?.ema20 ?? null, price, priceLabel: m?.label ?? "", d9, d20, near9, near20, near: near9 || near20 };
+        });
+        // Near rows first (closest first), then the rest newest first
+        const closest = (r: (typeof list)[number]) => Math.min(Math.abs(r.d9 ?? 99), Math.abs(r.d20 ?? 99));
+        return [...list.filter((r) => r.near).sort((a, b) => closest(a) - closest(b)), ...list.filter((r) => !r.near)];
+    }, [data, bySymbol]);
+    const nearCount = rows.filter((r) => r.near).length;
+
+    return (
+        <AlertSection
+            id="possible-daily"
+            title="Possible Daily Trades"
+            icon={CalendarDays}
+            badge={data ? `${rows.length}${nearCount ? ` · ${nearCount} near EMA` : ""}` : undefined}
+            summary={`${data?.tab ? `${data.tab} · ` : ""}last ${data?.days ?? 15} days · green when within ${NEAR_DAILY_EMA_PCT}% of daily EMA 9 / EMA 20 · once a day`}
+        >
+            {isLoading ? (
+                <Loader2 className="w-6 h-6 text-primary animate-spin my-6" />
+            ) : isError || !data ? (
+                <p className="text-sm text-muted-foreground py-6">Possible daily trades couldn't be loaded. Please try again later.</p>
+            ) : rows.length === 0 ? (
+                <p className="text-sm text-muted-foreground py-6">No stocks in the last {data.days} days.</p>
+            ) : (
+                <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0f172a]/50">
+                    <table className="w-full text-sm min-w-[760px]">
+                        <thead className="text-[11px] font-black text-white/60 uppercase tracking-widest">
+                            <tr className="border-b border-white/10">
+                                <th className="px-3 py-3 text-left">Date</th>
+                                <th className="px-3 py-3 text-left">ID</th>
+                                <th className="px-3 py-3 text-right">Close</th>
+                                <th className="px-3 py-3 text-right">Current</th>
+                                <th className="px-3 py-3 text-right">EMA 9 (D)</th>
+                                <th className="px-3 py-3 text-right">EMA 20 (D)</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows.map((r, i) => (
+                                <tr
+                                    key={`${r.id}-${r.date}-${i}`}
+                                    className={`border-b border-white/5 ${r.near ? "bg-emerald-500/15 hover:bg-emerald-500/20" : "hover:bg-white/[0.03]"}`}
+                                >
+                                    <td className="px-3 py-2.5 whitespace-nowrap text-white/80">{r.date || "—"}</td>
+                                    <td className="px-3 py-2.5 font-black text-white">{r.id}</td>
+                                    <td className="px-3 py-2.5 text-right tabular-nums text-white/80">₹{fmt(r.close)}</td>
+                                    <td className="px-3 py-2.5 text-right tabular-nums">
+                                        {r.price ? (
+                                            <>
+                                                <span className="font-bold text-white">₹{fmt(r.price)}</span>
+                                                {r.priceLabel && <p className="text-[10px] text-muted-foreground">{r.priceLabel}</p>}
+                                            </>
+                                        ) : (
+                                            <span className="text-white/30">—</span>
+                                        )}
+                                    </td>
+                                    <td className="px-3 py-2.5 text-right tabular-nums">
+                                        <span className={r.near9 ? "font-black text-emerald-300" : "text-white/80"}>₹{fmt(r.ema9)}</span>
+                                        <p className={`text-[10px] ${r.near9 ? "text-emerald-300 font-bold" : "text-muted-foreground"}`}>{pct(r.d9 === null ? null : Number(r.d9.toFixed(2)))}</p>
+                                    </td>
+                                    <td className="px-3 py-2.5 text-right tabular-nums">
+                                        <span className={r.near20 ? "font-black text-emerald-300" : "text-white/80"}>₹{fmt(r.ema20)}</span>
+                                        <p className={`text-[10px] ${r.near20 ? "text-emerald-300 font-bold" : "text-muted-foreground"}`}>{pct(r.d20 === null ? null : Number(r.d20.toFixed(2)))}</p>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </AlertSection>
+    );
+}
+
 const SECTION_LINKS = [
     { id: "fno-ema", label: "F&O near EMA" },
     { id: "nifty", label: "NIFTY" },
@@ -490,6 +624,7 @@ const SECTION_LINKS = [
     { id: "fno-2x", label: "F&O 2× from Low" },
     { id: "open-trades", label: "Open Trades" },
     { id: "possible-trades", label: "Possible Trades" },
+    { id: "possible-daily", label: "Possible Daily Trades" },
 ];
 
 /** Admin-only: F&O stocks from Accumulation Scan 2.0 trading near their weekly EMA 9 / EMA 20. */
@@ -630,6 +765,7 @@ export function AlertsScreener() {
                 <FnoDoubledFromLow />
                 <OpenTrades />
                 <PossibleTrades />
+                <PossibleDailyTrades />
                 </div>
 
                 <p className="mt-8 pt-6 border-t border-white/5 text-[11px] text-muted-foreground/60 leading-relaxed max-w-5xl">
