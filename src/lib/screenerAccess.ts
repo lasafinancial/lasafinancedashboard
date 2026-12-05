@@ -7,3 +7,14 @@ export const PAID_SCREENER_PATHS = new Set<string>([
 ]);
 
 export const isPaidScreener = (path: string) => PAID_SCREENER_PATHS.has(path);
+
+// Screeners only users with the 'admin' tier can see: hidden from menus and lists for everyone
+// else, and their routes send other users back to /screeners.
+export const ADMIN_SCREENER_PATHS = new Set<string>([
+  "/screeners/breakout-v1",        // Breakout Board v1
+  "/screeners/nifty-analysis",     // Optics
+  "/screeners/intraday-reversal",  // Intraday Reversal
+  "/screeners/intraday-breakout",  // Intraday Volume Breakout
+]);
+
+export const isAdminScreener = (path: string) => ADMIN_SCREENER_PATHS.has(path);

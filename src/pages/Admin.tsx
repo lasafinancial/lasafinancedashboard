@@ -1302,10 +1302,11 @@ const Admin = () => {
                                                 <TableCell>
                                                     <div className="flex flex-col gap-1">
                                                         <Badge
-                                                            variant={user.isDeactivated ? "destructive" : user.tier === 'elite' ? "default" : user.tier === 'pro' ? "secondary" : "outline"}
+                                                            variant={user.isDeactivated ? "destructive" : user.tier === 'elite' || user.tier === 'admin' ? "default" : user.tier === 'pro' ? "secondary" : "outline"}
                                                             className={cn(
                                                                 "text-[10px] uppercase font-bold w-fit",
                                                                 user.tier === 'elite' && "bg-gradient-to-r from-yellow-400 to-orange-500 border-none shadow-lg shadow-orange-500/20",
+                                                                user.tier === 'admin' && "bg-rose-600 text-white border-none",
                                                                 user.tier === 'pro' && "bg-primary/20 text-primary border-primary/30"
                                                             )}
                                                         >
@@ -1464,6 +1465,18 @@ const Admin = () => {
                                                             >
                                                                 <Crown className="h-3 w-3 mr-1" />
                                                                 ELITE
+                                                            </Button>
+                                                            <Button
+                                                                size="sm"
+                                                                variant="ghost"
+                                                                className={cn(
+                                                                    "h-7 px-2 text-[10px] font-bold transition-all",
+                                                                    user.tier === 'admin' ? "bg-rose-600 text-white" : "text-muted-foreground opacity-50 hover:opacity-100"
+                                                                )}
+                                                                title="Elite access plus the admin-only screeners"
+                                                                onClick={() => updateUserTier(user.id, 'admin')}
+                                                            >
+                                                                ADMIN
                                                             </Button>
                                                         </div>
                                                         <Button

@@ -20,9 +20,16 @@ import {
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu";
 import { User, LogOut, Crown, Shield } from "lucide-react";
-import { isPaidScreener } from "@/lib/screenerAccess";
+import { isAdminScreener, isPaidScreener } from "@/lib/screenerAccess";
 
 const ScreenerTierBadge = ({ path }: { path: string }) => {
+  if (isAdminScreener(path)) {
+    return (
+      <span className="px-1.5 py-px rounded-full text-[9px] font-bold uppercase tracking-wider border bg-rose-500/15 border-rose-500/30 text-rose-400">
+        Admin
+      </span>
+    );
+  }
   const paid = isPaidScreener(path);
   return (
     <span className={`px-1.5 py-px rounded-full text-[9px] font-bold uppercase tracking-wider border ${
@@ -40,7 +47,7 @@ interface NavbarProps {
 
 const Navbar = ({ selectedCountry, onCountryChange }: NavbarProps) => {
   const location = useLocation();
-  const { user, userData, logout, isElite, isPro } = useAuth();
+  const { user, userData, logout, isElite, isPro, isAdmin } = useAuth();
   const { isEnabled, isLoading, isSupported, toggleNotifications } = useNotifications();
   const [isSending, setIsSending] = useState(false);
   const [isScreenersOpen, setIsScreenersOpen] = useState(false);
@@ -198,6 +205,7 @@ const Navbar = ({ selectedCountry, onCountryChange }: NavbarProps) => {
                           <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Holding 2–6 Months</span>
                         </div>
                       </Link>
+                      {isAdmin && (
                       <Link
                         to="/screeners/breakout-v1"
                         onClick={() => setIsScreenersOpen(false)}
@@ -208,6 +216,7 @@ const Navbar = ({ selectedCountry, onCountryChange }: NavbarProps) => {
                           <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Excel / Tabular</span>
                         </div>
                       </Link>
+                      )}
                       {FEATURE_FLAGS.ENABLE_NEW_BREAKOUTS_SCREENER && (
                         <Link
                           to="/screeners/new-breakouts"
@@ -256,6 +265,7 @@ const Navbar = ({ selectedCountry, onCountryChange }: NavbarProps) => {
                           </div>
                         </Link>
                       )}
+                      {isAdmin && (
                       <Link
                         to="/screeners/intraday-breakout"
                         onClick={() => setIsScreenersOpen(false)}
@@ -266,6 +276,8 @@ const Navbar = ({ selectedCountry, onCountryChange }: NavbarProps) => {
                           <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Breakout Momentum</span>
                         </div>
                       </Link>
+                      )}
+                      {isAdmin && (
                       <Link
                         to="/screeners/intraday-reversal"
                         onClick={() => setIsScreenersOpen(false)}
@@ -276,6 +288,7 @@ const Navbar = ({ selectedCountry, onCountryChange }: NavbarProps) => {
                           <span className="text-[10px] text-muted-foreground uppercase tracking-wider">HA Reversal Signals</span>
                         </div>
                       </Link>
+                      )}
                       <Link
                         to="/screeners/intraday-breakout-scanner"
                         onClick={() => setIsScreenersOpen(false)}
@@ -297,6 +310,7 @@ const Navbar = ({ selectedCountry, onCountryChange }: NavbarProps) => {
                           <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Weekly OBV Accumulation</span>
                         </div>
                       </Link>
+                      {isAdmin && (
                       <Link
                         to="/screeners/nifty-analysis"
                         onClick={() => setIsScreenersOpen(false)}
@@ -307,6 +321,7 @@ const Navbar = ({ selectedCountry, onCountryChange }: NavbarProps) => {
                           <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Nifty Options</span>
                         </div>
                       </Link>
+                      )}
                       <Link
                         to="/screeners/52-week-high"
                         onClick={() => setIsScreenersOpen(false)}
@@ -592,19 +607,19 @@ const Navbar = ({ selectedCountry, onCountryChange }: NavbarProps) => {
                             <div className="pl-12 space-y-1 border-l border-white/5 ml-6">
                               <Link to="/screeners/recommendations" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Short Term Trades</Link>
                               <Link to="/screeners/weekly-recommendations" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Positional Trades</Link>
-                              <Link to="/screeners/breakout-v1" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Breakout Board v1</Link>
+                              {isAdmin && <Link to="/screeners/breakout-v1" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Breakout Board v1</Link>}
                               {FEATURE_FLAGS.ENABLE_NEW_BREAKOUTS_SCREENER && (
                                 <Link to="/screeners/new-breakouts" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">New Breakouts</Link>
                               )}
                               {FEATURE_FLAGS.ENABLE_BREAKOUT_SCREENER && <Link to="/screeners/near-resistance" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Breakout</Link>}
                               {FEATURE_FLAGS.ENABLE_REVERSAL_SCREENER && <Link to="/screeners/support-reversal" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Reversal</Link>}
                               {FEATURE_FLAGS.ENABLE_REACTION_ZONE_SCREENER && <Link to="/screeners/reaction-zone" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Reaction Zone</Link>}
-                              <Link to="/screeners/intraday-breakout" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Intraday Volume Breakout</Link>
-                              <Link to="/screeners/intraday-reversal" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Intraday Reversal</Link>
+                              {isAdmin && <Link to="/screeners/intraday-breakout" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Intraday Volume Breakout</Link>}
+                              {isAdmin && <Link to="/screeners/intraday-reversal" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Intraday Reversal</Link>}
                               <Link to="/screeners/intraday-breakout-scanner" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Mean Reversion</Link>
 
                               <Link to="/screeners/accumulation-v2" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Accumulation Scan 2.0</Link>
-                              <Link to="/screeners/nifty-analysis" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Optics</Link>
+                              {isAdmin && <Link to="/screeners/nifty-analysis" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Optics</Link>}
                               <Link to="/screeners/52-week-high" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">52 Week High</Link>
                               <Link to="/screeners/52-week-low" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">52 Week Low</Link>
                             </div>

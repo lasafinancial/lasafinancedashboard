@@ -1,10 +1,12 @@
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLiveData } from "@/hooks/useLiveData";
+import { useAuth } from "@/context/AuthContext";
 import { Clock, Timer, TrendingUp, CandlestickChart, ChevronRight, BarChart2, Sparkles, Layers } from "lucide-react";
 
 export function LiveCallsGrid() {
   const navigate = useNavigate();
+  const { isAdmin } = useAuth();
   const { weeklyRecommendation, exitTargetScreener, intradayBreakout, niftyAnalysis } = useLiveData();
 
   // 1. Long Term Stocks (weekly recommendation in column AQ status = OPEN)
@@ -61,6 +63,7 @@ export function LiveCallsGrid() {
       id: "intraday",
       title: "Intraday Stocks",
       count: `${intradayCount} Calls`,
+      disabled: !isAdmin, // Intraday Volume Breakout is admin-only; others see "Coming Soon"
       route: "/screeners/intraday-breakout",
       icon: <TrendingUp className="w-6 h-6 text-amber-400" />,
       iconBg: "bg-amber-500/10 border-amber-500/20 shadow-amber-500/10",

@@ -3,7 +3,8 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { PremiumProtector } from "@/components/ui/PremiumProtector";
 import { Link, useNavigate } from "react-router-dom";
 import { FEATURE_FLAGS } from "@/lib/featureFlags";
-import { isPaidScreener } from "@/lib/screenerAccess";
+import { isAdminScreener, isPaidScreener } from "@/lib/screenerAccess";
+import { useAuth } from "@/context/AuthContext";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -159,6 +160,9 @@ const screenerOptions = [
 
 export function Screeners() {
     const navigate = useNavigate();
+    const { isAdmin } = useAuth();
+    // Admin-only screeners are left out for everyone else
+    const visibleOptions = screenerOptions.filter((o) => isAdmin || !isAdminScreener(o.path));
 
     return (
         <div className="min-h-screen bg-[#020617] text-foreground selection:bg-primary/30">
@@ -194,7 +198,7 @@ export function Screeners() {
 
                 {/* Screener Cards Grid - Compact Layout */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5 sm:gap-4">
-                    {screenerOptions.map((option) => {
+                    {visibleOptions.map((option) => {
                         const Icon = option.icon;
 
                         const CardContent = (

@@ -18,7 +18,7 @@ import { getApiUrl, isNative, PRODUCTION_URL } from '@/config/api';
 
 interface UserData {
     name?: string;
-    tier?: 'free' | 'pro' | 'elite';
+    tier?: 'free' | 'pro' | 'elite' | 'admin';
     phoneNumber?: string;
     disclaimerAccepted?: boolean;
     disclaimerAcceptedAt?: any;
@@ -114,6 +114,7 @@ interface AuthContextType {
     isFree: boolean;
     isPro: boolean;
     isElite: boolean;
+    isAdmin: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -369,7 +370,9 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     // FORCE_ELITE_FOR_ALL toggle: 
     // - true: Everyone is ELITE
     // - false: Everyone is FREE (unless the tier system is disabled)
-    const isElite = FEATURE_FLAGS.FORCE_ELITE_FOR_ALL || (userData?.tier === 'elite' || !FEATURE_FLAGS.ENABLE_TIER_RESTRICTIONS);
+    // 'admin' tier: everything Elite has, plus the admin-only screeners (see lib/screenerAccess)
+    const isAdmin = userData?.tier === 'admin';
+    const isElite = FEATURE_FLAGS.FORCE_ELITE_FOR_ALL || isAdmin || (userData?.tier === 'elite' || !FEATURE_FLAGS.ENABLE_TIER_RESTRICTIONS);
     const isPro = FEATURE_FLAGS.FORCE_ELITE_FOR_ALL || userData?.tier === 'pro' || isElite;
     const isFree = !FEATURE_FLAGS.FORCE_ELITE_FOR_ALL && (userData?.tier === 'free' || !userData?.tier) && FEATURE_FLAGS.ENABLE_TIER_RESTRICTIONS;
 
@@ -389,7 +392,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             logout,
             isFree,
             isPro,
-            isElite
+            isElite,
+            isAdmin
         }}>
             {children}
         </AuthContext.Provider>

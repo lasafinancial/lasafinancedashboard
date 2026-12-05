@@ -55,6 +55,7 @@ import { SplashScreen } from "@/components/ui/SplashScreen";
 import { useActivityLogger } from "@/hooks/useActivityLogger";
 import { AuthProvider, useAuth, hasAcceptedDisclaimer } from "@/context/AuthContext";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { AdminRoute } from "@/components/auth/AdminRoute";
 import Login from "@/pages/Login";
 import { ProfileSetupModal } from "@/components/auth/ProfileSetupModal";
 import { useNotifications } from "@/hooks/useNotifications";
@@ -217,11 +218,11 @@ const AppContent = () => {
             <Route path="/screeners/near-resistance" element={FEATURE_FLAGS.ENABLE_BREAKOUT_SCREENER ? <ProtectedRoute allowAnonymous><NearResistance /></ProtectedRoute> : <Navigate to="/screeners" replace />} />
             <Route path="/screeners/support-reversal" element={FEATURE_FLAGS.ENABLE_REVERSAL_SCREENER ? <ProtectedRoute allowAnonymous><SupportReversal /></ProtectedRoute> : <Navigate to="/screeners" replace />} />
             <Route path="/screeners/reaction-zone" element={FEATURE_FLAGS.ENABLE_REACTION_ZONE_SCREENER ? <ProtectedRoute allowAnonymous><ReactionZone /></ProtectedRoute> : <Navigate to="/screeners" replace />} />
-            <Route path="/screeners/intraday-breakout" element={<ProtectedRoute allowAnonymous><IntradayBreakout /></ProtectedRoute>} />
+            <Route path="/screeners/intraday-breakout" element={<AdminRoute><IntradayBreakout /></AdminRoute>} />
             <Route path="/screeners/intraday-breakout-scanner" element={<ProtectedRoute allowAnonymous><IntradayBreakoutScanner /></ProtectedRoute>} />
-            <Route path="/screeners/intraday-reversal" element={<ProtectedRoute allowAnonymous><IntradayReversal /></ProtectedRoute>} />
-            <Route path="/screeners/nifty-analysis" element={<ProtectedRoute allowAnonymous><NiftyAnalysis /></ProtectedRoute>} />
-            <Route path="/screeners/breakout-v1" element={<ProtectedRoute allowAnonymous><BreakoutBoardV1 /></ProtectedRoute>} />
+            <Route path="/screeners/intraday-reversal" element={<AdminRoute><IntradayReversal /></AdminRoute>} />
+            <Route path="/screeners/nifty-analysis" element={<AdminRoute><NiftyAnalysis /></AdminRoute>} />
+            <Route path="/screeners/breakout-v1" element={<AdminRoute><BreakoutBoardV1 /></AdminRoute>} />
             <Route path="/screeners/new-breakouts" element={<ProtectedRoute allowAnonymous><NewBreakouts /></ProtectedRoute>} />
             {/* Replaced by Accumulation Scan 2.0; keep old links working */}
             <Route path="/screeners/obv-accumulation" element={<Navigate to="/screeners/accumulation-v2" replace />} />
