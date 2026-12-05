@@ -1,5 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, BellRing, Loader2 } from "lucide-react";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertCircle, BellRing, Loader2, RefreshCw } from "lucide-react";
 import { getApiUrl } from "@/config/api";
 
 type Alert = {
@@ -53,6 +54,18 @@ export function AlertsScreener() {
     });
 
     const alerts = data?.alerts ?? [];
+    const queryClient = useQueryClient();
+    const [checking, setChecking] = useState(false);
+    // Runs the check now, any day (the server allows it at most every 10 minutes)
+    const checkNow = async () => {
+        setChecking(true);
+        try {
+            const res = await fetch(getApiUrl("/api/accumulation-alerts?run=1"));
+            if (res.ok) queryClient.setQueryData(["accumulation-alerts"], await res.json());
+        } finally {
+            setChecking(false);
+        }
+    };
 
     return (
         <div className="min-h-screen bg-[#020617] text-foreground selection:bg-primary/30 font-sans">
@@ -66,9 +79,19 @@ export function AlertsScreener() {
                         F&amp;O stocks from Accumulation Scan 2.0 whose current price is within {data?.nearEmaPct ?? 2}% of the
                         weekly EMA 9 or EMA 20.
                     </p>
-                    <p className="text-[13px] text-muted-foreground/60">
-                        Checked once per trading day after the close (3:45 PM IST). Newest first.
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-[13px] text-muted-foreground/60">
+                            Checked once per trading day after the close (3:45 PM IST). Newest first.
+                        </p>
+                        <button
+                            onClick={checkNow}
+                            disabled={checking || isError}
+                            className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 text-xs font-bold text-white/80 hover:bg-white/10 disabled:opacity-50 transition-colors"
+                        >
+                            <RefreshCw className={`w-3.5 h-3.5 ${checking ? "animate-spin" : ""}`} />
+                            {checking ? "Checking…" : "Check now"}
+                        </button>
+                    </div>
                 </div>
 
                 {isLoading ? (
@@ -83,7 +106,7 @@ export function AlertsScreener() {
                     </div>
                 ) : alerts.length === 0 ? (
                     <div className="py-20 text-center bg-[#0f172a]/50 border border-white/5 rounded-xl text-sm text-muted-foreground">
-                        No alerts yet. The first check runs after 3:45 PM IST on the next trading day.
+                        No alerts yet. Use "Check now", or the next check runs after 3:45 PM IST on a trading day.
                     </div>
                 ) : (
                     <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0f172a]/50">

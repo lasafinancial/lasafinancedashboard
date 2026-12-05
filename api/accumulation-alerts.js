@@ -12,6 +12,7 @@ const POST_CLOSE_MINUTES = 15 * 60 + 45; // 3:45 PM IST
 const EOD_SHEET_ID = '1zINbPMxpI4qXSFFNuOn6U_dvrSwwPAfxUe2ORPIuj2I'; // 'current' tab: live / day's close
 const ALERTS = 'accumulation_alerts';
 const META = 'accumulation_alerts_meta';
+const MANUAL_MIN_INTERVAL_MS = 10 * 60 * 1000; // "Check now" at most every 10 minutes
 
 const str = (v) => (v ?? '').toString().trim();
 const num = (v) => {
@@ -66,13 +67,21 @@ async function readCurrentCloses() {
 
 const pctFrom = (price, ema) => (ema ? ((price - ema) / ema) * 100 : null);
 
-/** Today's check, if it hasn't run yet. Claims the day in Firestore so it runs only once. */
-async function runDailyCheck(db, dateKey) {
+/** Today's check, if it hasn't run yet (claims the day in Firestore so it runs only once).
+ *  manual: the "Check now" button, any day, at most every MANUAL_MIN_INTERVAL_MS. */
+async function runDailyCheck(db, dateKey, manual = false) {
   const metaRef = db.collection(META).doc('lastRun');
   const claimed = await db.runTransaction(async (tx) => {
     const snap = await tx.get(metaRef);
-    if (snap.exists && snap.data().dateKey === dateKey) return false;
-    tx.set(metaRef, { dateKey, startedAt: admin.firestore.FieldValue.serverTimestamp() });
+    const meta = snap.exists ? snap.data() : {};
+    if (manual) {
+      const last = meta.manualAt?.toMillis?.() ?? 0;
+      if (Date.now() - last < MANUAL_MIN_INTERVAL_MS) return false;
+      tx.set(metaRef, { manualAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      return true;
+    }
+    if (meta.dateKey === dateKey) return false;
+    tx.set(metaRef, { dateKey, startedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
     return true;
   });
   if (!claimed) return 0;
@@ -107,7 +116,7 @@ async function runDailyCheck(db, dateKey) {
     });
     count++;
   }
-  batch.set(metaRef, { dateKey, alerts: count, finishedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+  batch.set(metaRef, { ...(manual ? {} : { dateKey }), alerts: count, finishedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
   await batch.commit();
   console.log(`[accumulation-alerts] ${dateKey}: ${count} alerts`);
   return count;
@@ -121,13 +130,14 @@ export default async function handler(req, res) {
   }
   try {
     const ist = istNow();
-    if (ist.weekday && ist.minutes >= POST_CLOSE_MINUTES) {
+    const manual = req.query?.run === '1';
+    if (manual || (ist.weekday && ist.minutes >= POST_CLOSE_MINUTES)) {
       try {
-        await runDailyCheck(db, ist.dateKey);
+        await runDailyCheck(db, ist.dateKey, manual);
       } catch (e) {
         console.error('[accumulation-alerts] Daily check failed:', e.message);
         // Let a later request retry today's check
-        await db.collection(META).doc('lastRun').set({ dateKey: null, error: e.message }, { merge: true }).catch(() => {});
+        await db.collection(META).doc('lastRun').set(manual ? { manualAt: null, error: e.message } : { dateKey: null, error: e.message }, { merge: true }).catch(() => {});
       }
     }
     const snap = await db.collection(ALERTS).orderBy('createdAt', 'desc').limit(300).get();
