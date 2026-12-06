@@ -486,26 +486,25 @@ function PossibleTrades() {
     );
 }
 
-// Daily EMA over closes (oldest first): seeded with the simple average of the first `period` closes
-function ema(closes: number[], period: number): number | null {
-    if (closes.length < period) return null;
-    const k = 2 / (period + 1);
-    let e = closes.slice(0, period).reduce((a, b) => a + b, 0) / period;
-    for (let i = period; i < closes.length; i++) e = closes[i] * k + e * (1 - k);
-    return e;
-}
+type DailyTrade = {
+    date: string;
+    id: string;
+    close: number | null;
+    currentPrice: number | null;
+    priceSource: "live" | "eod" | null;
+    ema9: number | null;
+    ema20: number | null;
+    d9: number | null;
+    d20: number | null;
+    near9: boolean;
+    near20: boolean;
+    near: boolean;
+};
 
-const NEAR_DAILY_EMA_PCT = 2;
-
-/** Possible daily trades: last 15 days of the sheet tab, with daily EMA 9 / EMA 20 from EOD daily closes */
+/** Possible daily trades: last 15 days of the sheet tab, with daily EMA 9 / EMA 20 from the EOD sheet
+ *  (columns CB / CC). Rows near either EMA come first, in green. */
 function PossibleDailyTrades() {
-    const { stockData } = useLiveData();
-    const { data, isLoading, isError } = useQuery<{
-        tab: string;
-        days: number;
-        rows: { date: string; id: string; close: number | null }[];
-        checkedAt: string;
-    }>({
+    const { data, isLoading, isError } = useQuery<{ tab: string; days: number; nearEmaPct: number; rows: DailyTrade[]; checkedAt: string }>({
         queryKey: ["possible-daily-trades"],
         queryFn: async () => {
             const res = await fetch(getApiUrl("/api/possible-daily-trades"));
@@ -515,40 +514,9 @@ function PossibleDailyTrades() {
         staleTime: 60 * 60 * 1000,
         refetchOnWindowFocus: false,
     });
-
-    // Per symbol: daily EMA 9 / EMA 20 from the EOD daily closes, and the current price (live, else last close)
-    const bySymbol = useMemo(() => {
-        const map = new Map<string, { ema9: number | null; ema20: number | null; price: number | null; label: string }>();
-        for (const s of (stockData || []) as any[]) {
-            const hist = (s.history || []).filter((h: any) => typeof h.price === "number" && h.price > 0);
-            const daily = hist.filter((h: any) => !h.isLive).map((h: any) => h.price as number);
-            const last = hist[hist.length - 1];
-            const price = typeof s.price === "number" && s.price > 0 ? s.price : last?.price ?? null;
-            map.set(String(s.symbol || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), {
-                ema9: ema(daily, 9),
-                ema20: ema(daily, 20),
-                price,
-                label: last?.isLive ? "Live" : String(last?.date ?? "").replace(/\s*\(LIVE\)/i, ""),
-            });
-        }
-        return map;
-    }, [stockData]);
-
-    const rows = useMemo(() => {
-        const list = (data?.rows ?? []).map((r) => {
-            const m = bySymbol.get(r.id.replace(/[^A-Z0-9]/g, ""));
-            const price = m?.price ?? null;
-            const d9 = price && m?.ema9 ? ((price - m.ema9) / m.ema9) * 100 : null;
-            const d20 = price && m?.ema20 ? ((price - m.ema20) / m.ema20) * 100 : null;
-            const near9 = d9 !== null && Math.abs(d9) <= NEAR_DAILY_EMA_PCT;
-            const near20 = d20 !== null && Math.abs(d20) <= NEAR_DAILY_EMA_PCT;
-            return { ...r, ema9: m?.ema9 ?? null, ema20: m?.ema20 ?? null, price, priceLabel: m?.label ?? "", d9, d20, near9, near20, near: near9 || near20 };
-        });
-        // Near rows first (closest first), then the rest newest first
-        const closest = (r: (typeof list)[number]) => Math.min(Math.abs(r.d9 ?? 99), Math.abs(r.d20 ?? 99));
-        return [...list.filter((r) => r.near).sort((a, b) => closest(a) - closest(b)), ...list.filter((r) => !r.near)];
-    }, [data, bySymbol]);
+    const rows = data?.rows ?? [];
     const nearCount = rows.filter((r) => r.near).length;
+    const nearPct = data?.nearEmaPct ?? 2;
 
     return (
         <AlertSection
@@ -556,7 +524,7 @@ function PossibleDailyTrades() {
             title="Possible Daily Trades"
             icon={CalendarDays}
             badge={data ? `${rows.length}${nearCount ? ` · ${nearCount} near EMA` : ""}` : undefined}
-            summary={`${data?.tab ? `${data.tab} · ` : ""}last ${data?.days ?? 15} days · green when within ${NEAR_DAILY_EMA_PCT}% of daily EMA 9 / EMA 20 · once a day`}
+            summary={`${data?.tab ? `${data.tab} · ` : ""}last ${data?.days ?? 15} days · green when within ${nearPct}% of daily EMA 9 / EMA 20 · once a day`}
         >
             {isLoading ? (
                 <Loader2 className="w-6 h-6 text-primary animate-spin my-6" />
@@ -587,10 +555,10 @@ function PossibleDailyTrades() {
                                     <td className="px-3 py-2.5 font-black text-white">{r.id}</td>
                                     <td className="px-3 py-2.5 text-right tabular-nums text-white/80">₹{fmt(r.close)}</td>
                                     <td className="px-3 py-2.5 text-right tabular-nums">
-                                        {r.price ? (
+                                        {r.currentPrice ? (
                                             <>
-                                                <span className="font-bold text-white">₹{fmt(r.price)}</span>
-                                                {r.priceLabel && <p className="text-[10px] text-muted-foreground">{r.priceLabel}</p>}
+                                                <span className="font-bold text-white">₹{fmt(r.currentPrice)}</span>
+                                                <p className="text-[10px] text-muted-foreground">{r.priceSource === "live" ? "Live" : "EOD"}</p>
                                             </>
                                         ) : (
                                             <span className="text-white/30">—</span>
@@ -598,11 +566,11 @@ function PossibleDailyTrades() {
                                     </td>
                                     <td className="px-3 py-2.5 text-right tabular-nums">
                                         <span className={r.near9 ? "font-black text-emerald-300" : "text-white/80"}>₹{fmt(r.ema9)}</span>
-                                        <p className={`text-[10px] ${r.near9 ? "text-emerald-300 font-bold" : "text-muted-foreground"}`}>{pct(r.d9 === null ? null : Number(r.d9.toFixed(2)))}</p>
+                                        <p className={`text-[10px] ${r.near9 ? "text-emerald-300 font-bold" : "text-muted-foreground"}`}>{pct(r.d9)}</p>
                                     </td>
                                     <td className="px-3 py-2.5 text-right tabular-nums">
                                         <span className={r.near20 ? "font-black text-emerald-300" : "text-white/80"}>₹{fmt(r.ema20)}</span>
-                                        <p className={`text-[10px] ${r.near20 ? "text-emerald-300 font-bold" : "text-muted-foreground"}`}>{pct(r.d20 === null ? null : Number(r.d20.toFixed(2)))}</p>
+                                        <p className={`text-[10px] ${r.near20 ? "text-emerald-300 font-bold" : "text-muted-foreground"}`}>{pct(r.d20)}</p>
                                     </td>
                                 </tr>
                             ))}
