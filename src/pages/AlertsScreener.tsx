@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, AlertCircle, BellRing, Briefcase, CalendarDays, Coins, Crosshair, Layers, Loader2, RefreshCw, TrendingUp, Zap } from "lucide-react";
 import { AlertSection } from "@/components/alerts/AlertSection";
+import { ChartHint, StockChartRow, useChartToggle } from "@/components/alerts/StockChartRow";
 import { getApiUrl } from "@/config/api";
 import { useLiveData } from "@/hooks/useLiveData";
 import { EtfStrengthSection } from "@/pages/EtfScreener";
@@ -149,6 +150,7 @@ const INTRADAY_ABOVE_PCT = 2;
 /** Stocks trading more than 2% above resistance at 9:25 AM, from the Breakout Board's snapshot of that
  *  time (the intraday sheet's latest session). Fixed once 9:25 has passed, so it changes once a day. */
 function Intraday925() {
+    const chart = useChartToggle();
     const { playbackSnapshots } = useLiveData();
     const snaps = (playbackSnapshots || []) as { time: string; stocks: any[] }[];
     const snap = snaps.find((x) => x.time === INTRADAY_TIME);
@@ -185,13 +187,18 @@ function Intraday925() {
                         </thead>
                         <tbody>
                             {rows.map((r) => (
-                                <tr key={r.symbol} className="border-b border-white/5 hover:bg-white/[0.03]">
-                                    <td className="px-3 py-2.5 font-black text-white">{r.symbol}</td>
+                                <Fragment key={r.symbol}>
+                                <tr onClick={() => chart.toggle(r.symbol)} className="group cursor-pointer border-b border-white/5 hover:bg-white/[0.03]">
+                                    <td className="px-3 py-2.5 font-black text-white">
+                                        <span className="inline-flex items-center gap-2">{r.symbol}<ChartHint open={chart.open === r.symbol} /></span>
+                                    </td>
                                     <td className="px-3 py-2.5 text-right tabular-nums font-bold text-white">₹{fmt(r.price)}</td>
                                     <td className="px-3 py-2.5 text-right tabular-nums text-rose-300">₹{fmt(r.res)}</td>
                                     <td className="px-3 py-2.5 text-right tabular-nums font-bold text-emerald-300">+{r.abovePct.toFixed(2)}%</td>
                                     <td className="px-3 py-2.5 text-xs text-muted-foreground">{r.note}</td>
                                 </tr>
+                                {chart.open === r.symbol && <StockChartRow symbol={r.symbol} colSpan={5} />}
+                            </Fragment>
                             ))}
                         </tbody>
                     </table>
@@ -214,6 +221,7 @@ type FnoDoubled = {
 
 /** F&O stocks at 2x or more of their 52-week low (/api/fno-doubled, read once a day) */
 function FnoDoubledFromLow() {
+    const chart = useChartToggle();
     const { data, isLoading, isError } = useQuery<{ minMultiple: number; fnoCount: number; stocks: FnoDoubled[]; checkedAt: string }>({
         queryKey: ["fno-doubled"],
         queryFn: async () => {
@@ -253,10 +261,12 @@ function FnoDoubledFromLow() {
                         </thead>
                         <tbody>
                             {rows.map((r) => (
-                                <tr key={r.id} className="border-b border-white/5 hover:bg-white/[0.03]">
+                                <Fragment key={r.id}>
+                                <tr onClick={() => chart.toggle(r.id)} className="group cursor-pointer border-b border-white/5 hover:bg-white/[0.03]">
                                     <td className="px-3 py-2.5">
                                         <div className="flex items-center gap-2">
                                             <span className="font-black text-white">{r.id}</span>
+                                            <ChartHint open={chart.open === r.id} />
                                             <span className="px-1.5 py-0.5 rounded border border-sky-500/30 bg-sky-500/10 text-sky-300 text-[10px] font-bold tracking-wider">F&amp;O</span>
                                         </div>
                                     </td>
@@ -274,6 +284,8 @@ function FnoDoubledFromLow() {
                                         {r.fromHighPct === null ? "—" : `${r.fromHighPct.toFixed(1)}%`}
                                     </td>
                                 </tr>
+                                {chart.open === r.id && <StockChartRow symbol={r.id} colSpan={6} />}
+                            </Fragment>
                             ))}
                         </tbody>
                     </table>
@@ -286,6 +298,7 @@ function FnoDoubledFromLow() {
 type OpenTrade = { id: string; date: string; buyPrice: number | null; currentPrice: number | null; targetPrice: number | null; gainPct: number | null };
 
 function OpenTradesTable({ title, trades }: { title: string; trades: OpenTrade[] }) {
+    const chart = useChartToggle();
     const avg = trades.filter((t) => t.gainPct !== null);
     const avgPct = avg.length ? avg.reduce((a, t) => a + (t.gainPct as number), 0) / avg.length : null;
     return (
@@ -321,18 +334,23 @@ function OpenTradesTable({ title, trades }: { title: string; trades: OpenTrade[]
                         </thead>
                         <tbody>
                             {trades.map((t) => (
-                                <tr key={`${t.id}-${t.date}`} className="border-b border-white/5 hover:bg-white/[0.03]">
+                                <Fragment key={`${t.id}-${t.date}`}>
+                                <tr onClick={() => chart.toggle(`${t.id}-${t.date}`)} className="group cursor-pointer border-b border-white/5 hover:bg-white/[0.03]">
                                     <td className={`px-3 py-2.5 text-left tabular-nums font-black ${
                                         t.gainPct === null ? "text-white/40" : t.gainPct >= 0 ? "text-emerald-300" : "text-rose-300"
                                     }`}>
                                         {t.gainPct === null ? "—" : `${t.gainPct >= 0 ? "+" : ""}${t.gainPct.toFixed(2)}%`}
                                     </td>
-                                    <td className="px-3 py-2.5 font-black text-white">{t.id}</td>
+                                    <td className="px-3 py-2.5 font-black text-white">
+                                        <span className="inline-flex items-center gap-2">{t.id}<ChartHint open={chart.open === `${t.id}-${t.date}`} /></span>
+                                    </td>
                                     <td className="px-3 py-2.5 text-white/70 whitespace-nowrap">{t.date || "—"}</td>
                                     <td className="px-3 py-2.5 text-right tabular-nums text-white/80">₹{fmt(t.buyPrice)}</td>
                                     <td className="px-3 py-2.5 text-right tabular-nums font-bold text-white">₹{fmt(t.currentPrice)}</td>
                                     <td className="px-3 py-2.5 text-right tabular-nums text-white/70">₹{fmt(t.targetPrice)}</td>
                                 </tr>
+                                {chart.open === `${t.id}-${t.date}` && <StockChartRow symbol={t.id} colSpan={6} />}
+                            </Fragment>
                             ))}
                         </tbody>
                     </table>
@@ -401,6 +419,7 @@ type PossibleTrades = {
 
 /** Possible positional trades from the backtest trades tab (last 30 days), with current price vs entry (H) */
 function PossibleTrades() {
+    const chart = useChartToggle();
     const { data, isLoading, isError } = useQuery<PossibleTrades>({
         queryKey: ["possible-trades"],
         queryFn: async () => {
@@ -450,16 +469,21 @@ function PossibleTrades() {
                         </thead>
                         <tbody>
                             {rows.map((r, i) => (
+                                <Fragment key={`${r.symbol}-${i}`}>
                                 <tr
-                                    key={`${r.symbol}-${i}`}
-                                    className={`border-b border-white/5 ${r.nearEntry ? "bg-amber-500/15 hover:bg-amber-500/20" : "hover:bg-white/[0.03]"}`}
+                                    onClick={() => chart.toggle(`${r.symbol}-${i}`)}
+                                    className={`group cursor-pointer border-b border-white/5 ${r.nearEntry ? "bg-amber-500/15 hover:bg-amber-500/20" : "hover:bg-white/[0.03]"}`}
                                 >
                                     {r.cells.map((v, j) => (
                                         <td
                                             key={j}
                                             className={`px-3 py-2.5 whitespace-nowrap ${j === entryIdx ? "font-black text-amber-300 tabular-nums" : j === 1 ? "font-black text-white" : "text-white/80"}`}
                                         >
-                                            {v || "—"}
+                                            {j === 1 ? (
+                                                <span className="inline-flex items-center gap-2">{v || "—"}<ChartHint open={chart.open === `${r.symbol}-${i}`} /></span>
+                                            ) : (
+                                                v || "—"
+                                            )}
                                         </td>
                                     ))}
                                     <td className="px-3 py-2.5 text-right tabular-nums">
@@ -477,6 +501,8 @@ function PossibleTrades() {
                                         {r.nearEntry && <p className="text-[10px] font-black uppercase tracking-wider">Near entry</p>}
                                     </td>
                                 </tr>
+                                {chart.open === `${r.symbol}-${i}` && <StockChartRow symbol={r.symbol} colSpan={r.cells.length + 2} />}
+                            </Fragment>
                             ))}
                         </tbody>
                     </table>
@@ -504,6 +530,7 @@ type DailyTrade = {
 /** Possible daily trades: last 15 days of the sheet tab, with daily EMA 9 / EMA 20 from the EOD sheet
  *  (columns CB / CC). Rows near either EMA come first, in green. */
 function PossibleDailyTrades() {
+    const chart = useChartToggle();
     const { data, isLoading, isError } = useQuery<{ tab: string; days: number; nearEmaPct: number; rows: DailyTrade[]; checkedAt: string }>({
         queryKey: ["possible-daily-trades"],
         queryFn: async () => {
@@ -547,12 +574,15 @@ function PossibleDailyTrades() {
                         </thead>
                         <tbody>
                             {rows.map((r, i) => (
+                                <Fragment key={`${r.id}-${r.date}-${i}`}>
                                 <tr
-                                    key={`${r.id}-${r.date}-${i}`}
-                                    className={`border-b border-white/5 ${r.near ? "bg-emerald-500/15 hover:bg-emerald-500/20" : "hover:bg-white/[0.03]"}`}
+                                    onClick={() => chart.toggle(`${r.id}-${r.date}-${i}`)}
+                                    className={`group cursor-pointer border-b border-white/5 ${r.near ? "bg-emerald-500/15 hover:bg-emerald-500/20" : "hover:bg-white/[0.03]"}`}
                                 >
                                     <td className="px-3 py-2.5 whitespace-nowrap text-white/80">{r.date || "—"}</td>
-                                    <td className="px-3 py-2.5 font-black text-white">{r.id}</td>
+                                    <td className="px-3 py-2.5 font-black text-white">
+                                        <span className="inline-flex items-center gap-2">{r.id}<ChartHint open={chart.open === `${r.id}-${r.date}-${i}`} /></span>
+                                    </td>
                                     <td className="px-3 py-2.5 text-right tabular-nums text-white/80">₹{fmt(r.close)}</td>
                                     <td className="px-3 py-2.5 text-right tabular-nums">
                                         {r.currentPrice ? (
@@ -573,6 +603,8 @@ function PossibleDailyTrades() {
                                         <p className={`text-[10px] ${r.near20 ? "text-emerald-300 font-bold" : "text-muted-foreground"}`}>{pct(r.d20)}</p>
                                     </td>
                                 </tr>
+                                {chart.open === `${r.id}-${r.date}-${i}` && <StockChartRow symbol={r.id} colSpan={6} />}
+                            </Fragment>
                             ))}
                         </tbody>
                     </table>
@@ -609,6 +641,7 @@ export function AlertsScreener() {
     });
 
     const alerts = data?.alerts ?? [];
+    const chart = useChartToggle();
     const queryClient = useQueryClient();
     const [checking, setChecking] = useState(false);
     // Runs the check now, any day (the server allows it at most every 10 minutes)
@@ -691,11 +724,13 @@ export function AlertsScreener() {
                                 </thead>
                                 <tbody>
                                     {alerts.map((a) => (
-                                        <tr key={a.id} className="border-b border-white/5 hover:bg-white/[0.03]">
+                                        <Fragment key={a.id}>
+                                        <tr onClick={() => chart.toggle(a.id)} className="group cursor-pointer border-b border-white/5 hover:bg-white/[0.03]">
                                             <td className="px-3 py-2.5 whitespace-nowrap tabular-nums text-white/80">{when(a.createdAt)}</td>
                                             <td className="px-3 py-2.5">
                                                 <div className="flex items-center gap-2">
                                                     <span className="font-black text-white">{a.symbol}</span>
+                                                    <ChartHint open={chart.open === a.id} />
                                                     <span className="px-1.5 py-0.5 rounded border border-sky-500/30 bg-sky-500/10 text-sky-300 text-[10px] font-bold tracking-wider">F&amp;O</span>
                                                 </div>
                                                 {a.name && <p className="text-[11px] text-muted-foreground">{a.name}</p>}
@@ -718,6 +753,8 @@ export function AlertsScreener() {
                                                 <p className={`text-[10px] ${a.nearEma.includes("EMA 20") ? "text-amber-300 font-bold" : "text-muted-foreground"}`}>{pct(a.distance20Pct)}</p>
                                             </td>
                                         </tr>
+                                        {chart.open === a.id && <StockChartRow symbol={a.symbol} colSpan={6} />}
+                                    </Fragment>
                                     ))}
                                 </tbody>
                             </table>
