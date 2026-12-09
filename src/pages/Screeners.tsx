@@ -14,6 +14,17 @@ import {
 
 const screenerOptions = [
     {
+        path: "/screeners/alerts",
+        label: "Alerts",
+        description: "F&O stocks from Accumulation Scan 2.0 trading near their weekly EMA 9 or EMA 20, with the date and time of each alert.",
+        icon: Activity,
+        color: "text-rose-400",
+        bgColor: "bg-rose-400/10",
+        borderColor: "group-hover:border-rose-400/50",
+        gradient: "from-rose-400/20 to-transparent",
+        isPaid: isPaidScreener("/screeners/alerts")
+    },
+    {
         path: "/screeners/recommendations",
         label: "Short Term Trades",
         description: "Holding 1–4 Weeks. Short term swing trades tracking buy prices, targets, stoploss, and exit signals.",
@@ -100,17 +111,6 @@ const screenerOptions = [
         borderColor: "group-hover:border-violet-400/50",
         gradient: "from-violet-400/20 to-transparent",
         isPaid: isPaidScreener("/screeners/etf-obv")
-    },
-    {
-        path: "/screeners/alerts",
-        label: "Alerts",
-        description: "F&O stocks from Accumulation Scan 2.0 trading near their weekly EMA 9 or EMA 20, with the date and time of each alert.",
-        icon: Activity,
-        color: "text-rose-400",
-        bgColor: "bg-rose-400/10",
-        borderColor: "group-hover:border-rose-400/50",
-        gradient: "from-rose-400/20 to-transparent",
-        isPaid: isPaidScreener("/screeners/alerts")
     },
     {
         path: "/screeners/nifty-analysis",

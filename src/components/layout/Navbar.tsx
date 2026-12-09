@@ -185,6 +185,18 @@ const Navbar = ({ selectedCountry, onCountryChange }: NavbarProps) => {
                       onMouseLeave={handleMouseLeave}
                     >
                       <div className="absolute -top-2 left-0 w-full h-2 bg-transparent" /> { /* Bridge the gap */}
+                      {isAdmin && (
+                      <Link
+                        to="/screeners/alerts"
+                        onClick={() => setIsScreenersOpen(false)}
+                        className="block px-3 py-2.5 rounded-lg hover:bg-primary/10 transition-colors group/item mt-1 text-left"
+                      >
+                        <div className="flex flex-col">
+                          <span className="text-sm font-semibold flex items-center gap-2 whitespace-nowrap">Alerts <ScreenerTierBadge path="/screeners/alerts" /></span>
+                          <span className="text-[10px] text-muted-foreground uppercase tracking-wider">F&amp;O Near Weekly EMA</span>
+                        </div>
+                      </Link>
+                      )}
                       <Link
                         to="/screeners/recommendations"
                         onClick={() => setIsScreenersOpen(false)}
@@ -320,18 +332,6 @@ const Navbar = ({ selectedCountry, onCountryChange }: NavbarProps) => {
                           <span className="text-[10px] text-muted-foreground uppercase tracking-wider">All ETFs · Weekly Strength</span>
                         </div>
                       </Link>
-                      {isAdmin && (
-                      <Link
-                        to="/screeners/alerts"
-                        onClick={() => setIsScreenersOpen(false)}
-                        className="block px-3 py-2.5 rounded-lg hover:bg-primary/10 transition-colors group/item mt-1 text-left"
-                      >
-                        <div className="flex flex-col">
-                          <span className="text-sm font-semibold flex items-center gap-2 whitespace-nowrap">Alerts <ScreenerTierBadge path="/screeners/alerts" /></span>
-                          <span className="text-[10px] text-muted-foreground uppercase tracking-wider">F&amp;O Near Weekly EMA</span>
-                        </div>
-                      </Link>
-                      )}
                       {isAdmin && (
                       <Link
                         to="/screeners/nifty-analysis"
@@ -627,6 +627,7 @@ const Navbar = ({ selectedCountry, onCountryChange }: NavbarProps) => {
                               <span className="font-medium">Screeners</span>
                             </Link>
                             <div className="pl-12 space-y-1 border-l border-white/5 ml-6">
+                              {isAdmin && <Link to="/screeners/alerts" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Alerts</Link>}
                               <Link to="/screeners/recommendations" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Short Term Trades</Link>
                               <Link to="/screeners/weekly-recommendations" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Positional Trades</Link>
                               {isAdmin && <Link to="/screeners/breakout-v1" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Breakout Board v1</Link>}
@@ -642,7 +643,6 @@ const Navbar = ({ selectedCountry, onCountryChange }: NavbarProps) => {
 
                               <Link to="/screeners/accumulation-v2" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Accumulation Scan 2.0</Link>
                               <Link to="/screeners/etf-obv" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">ETF Strength</Link>
-                              {isAdmin && <Link to="/screeners/alerts" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Alerts</Link>}
                               {isAdmin && <Link to="/screeners/nifty-analysis" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Optics</Link>}
                               <Link to="/screeners/52-week-high" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">52 Week High</Link>
                               <Link to="/screeners/52-week-low" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">52 Week Low</Link>
