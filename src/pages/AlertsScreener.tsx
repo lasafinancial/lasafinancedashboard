@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, AlertCircle, BellRing, Briefcase, CalendarDays, Coins, Crosshair, Layers, Loader2, RefreshCw, TrendingUp, Zap } from "lucide-react";
 import { AlertSection } from "@/components/alerts/AlertSection";
@@ -577,7 +577,7 @@ function PossibleDailyTrades() {
                                 <Fragment key={`${r.id}-${r.date}-${i}`}>
                                 <tr
                                     onClick={() => chart.toggle(`${r.id}-${r.date}-${i}`)}
-                                    className={`group cursor-pointer border-b border-white/5 ${r.near ? "bg-emerald-500/15 hover:bg-emerald-500/20" : "hover:bg-white/[0.03]"}`}
+                                    className={`group cursor-pointer border-b border-white/5 ${r.near ? "bg-emerald-500/25 hover:bg-emerald-500/30" : "hover:bg-white/[0.03]"}`}
                                 >
                                     <td className="px-3 py-2.5 whitespace-nowrap text-white/80">{r.date || "—"}</td>
                                     <td className="px-3 py-2.5 font-black text-white">
@@ -626,6 +626,50 @@ const SECTION_LINKS = [
     { id: "possible-daily", label: "Possible Daily Trades" },
 ];
 
+/** The section links, pinned just under the site's top menu while scrolling.
+ *  A click scrolls so the section starts right below the pinned bar. */
+function SectionNav() {
+    const ref = useRef<HTMLDivElement>(null);
+    const [top, setTop] = useState(0);
+
+    // The site menu is sticky and its height changes with the screen width, so measure it
+    useEffect(() => {
+        const menu = document.querySelector("nav.sticky") as HTMLElement | null;
+        if (!menu) return;
+        const update = () => setTop(menu.getBoundingClientRect().height);
+        update();
+        const ro = new ResizeObserver(update);
+        ro.observe(menu);
+        return () => ro.disconnect();
+    }, []);
+
+    const go = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
+        const target = document.getElementById(id);
+        if (!target) return;
+        e.preventDefault();
+        const offset = top + (ref.current?.offsetHeight ?? 0) + 12;
+        window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - offset, behavior: "smooth" });
+        history.replaceState(null, "", `#${id}`);
+    };
+
+    return (
+        <div ref={ref} style={{ top }} className="sticky z-40 -mx-4 px-4 py-2.5 mb-4 bg-[#020617]/90 backdrop-blur-md border-b border-white/5">
+            <nav className="flex flex-wrap gap-2">
+                {SECTION_LINKS.map((l) => (
+                    <a
+                        key={l.id}
+                        href={`#${l.id}`}
+                        onClick={(e) => go(e, l.id)}
+                        className="px-3 py-1.5 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-white/70 hover:border-primary/40 hover:text-primary transition-colors"
+                    >
+                        {l.label}
+                    </a>
+                ))}
+            </nav>
+        </div>
+    );
+}
+
 /** Admin-only: F&O stocks from Accumulation Scan 2.0 trading near their weekly EMA 9 / EMA 20. */
 export function AlertsScreener() {
     const { data, isLoading, isError } = useQuery<{ alerts: Alert[]; nearEmaPct: number; error?: string }>({
@@ -658,24 +702,15 @@ export function AlertsScreener() {
     return (
         <div className="min-h-screen bg-[#020617] text-foreground selection:bg-primary/30 font-sans">
             <div className="relative container mx-auto px-4 py-8">
-                <div className="mb-6">
+                <div className="mb-2">
                     <h1 className="text-3xl font-bold tracking-tight text-white mb-2 flex items-center gap-3">
                         <BellRing className="w-7 h-7 text-rose-400" />
                         Alerts
                     </h1>
-                    <p className="text-[15px] text-muted-foreground mb-3">Admin signals, each refreshed once a day. Click a section's title to collapse or expand it.</p>
-                    <nav className="flex flex-wrap gap-2">
-                        {SECTION_LINKS.map((l) => (
-                            <a
-                                key={l.id}
-                                href={`#${l.id}`}
-                                className="px-3 py-1.5 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-white/70 hover:border-primary/40 hover:text-primary transition-colors"
-                            >
-                                {l.label}
-                            </a>
-                        ))}
-                    </nav>
+                    <p className="text-[15px] text-muted-foreground">Admin signals, each refreshed once a day. Click a section's title to collapse or expand it.</p>
                 </div>
+
+                <SectionNav />
 
                 <div className="space-y-4">
                 <AlertSection
@@ -683,7 +718,7 @@ export function AlertsScreener() {
                     title="F&O near Weekly EMA"
                     icon={BellRing}
                     badge={data ? alerts.length : undefined}
-                    summary={`F&O stocks from Accumulation Scan 2.0 within ${data?.nearEmaPct ?? 2}% of weekly EMA 9 / EMA 20 · checked after 3:45 PM IST on trading days`}
+                    summary={`F&O stocks from Accumulation Scan 2.0 within ${data?.nearEmaPct ?? 2}% of weekly EMA 9 / EMA 20 · green when EMA 9 is above EMA 20 · checked after 3:45 PM IST on trading days`}
                     actions={
                         <button
                             onClick={checkNow}
@@ -725,7 +760,14 @@ export function AlertsScreener() {
                                 <tbody>
                                     {alerts.map((a) => (
                                         <Fragment key={a.id}>
-                                        <tr onClick={() => chart.toggle(a.id)} className="group cursor-pointer border-b border-white/5 hover:bg-white/[0.03]">
+                                        <tr
+                                            onClick={() => chart.toggle(a.id)}
+                                            className={`group cursor-pointer border-b border-white/5 ${
+                                                a.ema9 != null && a.ema20 != null && a.ema9 > a.ema20
+                                                    ? "bg-emerald-500/25 hover:bg-emerald-500/30"
+                                                    : "hover:bg-white/[0.03]"
+                                            }`}
+                                        >
                                             <td className="px-3 py-2.5 whitespace-nowrap tabular-nums text-white/80">{when(a.createdAt)}</td>
                                             <td className="px-3 py-2.5">
                                                 <div className="flex items-center gap-2">
