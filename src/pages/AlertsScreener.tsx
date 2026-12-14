@@ -409,15 +409,14 @@ function OpenTrades() {
 type PossibleTrades = {
     tab: string;
     columns: { col: string; label: string }[];
-    entryColumn: string;
     dateColumn: string | null;
-    nearEntryPct: number;
+    nearEmaPct: number;
     days: number;
-    rows: { cells: string[]; symbol: string; currentPrice: number | null; priceSource: "live" | "eod" | null; distancePct: number | null; nearEntry: boolean }[];
+    rows: { cells: string[]; symbol: string; currentPrice: number | null; priceSource: "live" | "eod" | null; ema9: number | null; ema20: number | null; d9: number | null; d20: number | null; near9: boolean; near20: boolean; near: boolean }[];
     checkedAt: string;
 };
 
-/** Possible positional trades from the backtest trades tab (last 30 days), with current price vs entry (H) */
+/** Possible positional trades from the backtest trades tab (last 30 days), with current price vs the latest weekly EMAs */
 function PossibleTrades() {
     const chart = useChartToggle();
     const { data, isLoading, isError } = useQuery<PossibleTrades>({
@@ -430,22 +429,21 @@ function PossibleTrades() {
         staleTime: 60 * 60 * 1000,
         refetchOnWindowFocus: false,
     });
-    // Near-entry rows first (closest to the entry first), then the rest in the server's newest-first order
+    // Rows near a weekly EMA first (closest first), then the rest in the server's newest-first order
     const rows = useMemo(() => {
         const all = data?.rows ?? [];
-        const nearRows = all.filter((r) => r.nearEntry).sort((a, b) => Math.abs(a.distancePct ?? 0) - Math.abs(b.distancePct ?? 0));
-        return [...nearRows, ...all.filter((r) => !r.nearEntry)];
+        const closest = (r: PossibleTrades["rows"][number]) => Math.min(Math.abs(r.d9 ?? 999), Math.abs(r.d20 ?? 999));
+        return [...all.filter((r) => r.near).sort((x, y) => closest(x) - closest(y)), ...all.filter((r) => !r.near)];
     }, [data]);
-    const near = rows.filter((r) => r.nearEntry).length;
-    const entryIdx = data ? data.columns.findIndex((c) => c.col === data.entryColumn) : -1;
+    const near = rows.filter((r) => r.near).length;
 
     return (
         <AlertSection
             id="possible-trades"
             title="Possible Positional Trades"
             icon={Crosshair}
-            badge={data ? `${rows.length}${near ? ` · ${near} near entry` : ""}` : undefined}
-            summary={data ? `${data.tab} · last ${data.days} days · highlighted when within ${data.nearEntryPct}% of the entry (column ${data.entryColumn}) · once a day` : "Backtest trades · last 30 days · once a day"}
+            badge={data ? `${rows.length}${near ? ` · ${near} near EMA` : ""}` : undefined}
+            summary={data ? `${data.tab} · last ${data.days} days · highlighted when within ${data.nearEmaPct}% of the latest weekly EMA 9 / EMA 20 · once a day` : "Backtest trades · last 30 days · once a day"}
         >
             {isLoading ? (
                 <Loader2 className="w-6 h-6 text-primary animate-spin my-6" />
@@ -459,12 +457,13 @@ function PossibleTrades() {
                         <thead className="text-[11px] font-black text-white/60 uppercase tracking-widest">
                             <tr className="border-b border-white/10">
                                 {data.columns.map((c) => (
-                                    <th key={c.col} className={`px-3 py-3 text-left whitespace-nowrap ${c.col === data.entryColumn ? "text-amber-300" : ""}`}>
+                                    <th key={c.col} className="px-3 py-3 text-left whitespace-nowrap">
                                         {c.label}
                                     </th>
                                 ))}
+                                <th className="px-3 py-3 text-right whitespace-nowrap text-amber-300">EMA 9 (W)</th>
+                                <th className="px-3 py-3 text-right whitespace-nowrap text-amber-300">EMA 20 (W)</th>
                                 <th className="px-3 py-3 text-right whitespace-nowrap">Current</th>
-                                <th className="px-3 py-3 text-right whitespace-nowrap">vs Entry</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -472,17 +471,29 @@ function PossibleTrades() {
                                 <Fragment key={`${r.symbol}-${i}`}>
                                 <tr
                                     onClick={() => chart.toggle(`${r.symbol}-${i}`)}
-                                    className={`group cursor-pointer border-b border-white/5 ${r.nearEntry ? "bg-amber-500/15 hover:bg-amber-500/20" : "hover:bg-white/[0.03]"}`}
+                                    className={`group cursor-pointer border-b border-white/5 ${r.near ? "bg-amber-500/15 hover:bg-amber-500/20" : "hover:bg-white/[0.03]"}`}
                                 >
                                     {r.cells.map((v, j) => (
                                         <td
                                             key={j}
-                                            className={`px-3 py-2.5 whitespace-nowrap ${j === entryIdx ? "font-black text-amber-300 tabular-nums" : j === 1 ? "font-black text-white" : "text-white/80"}`}
+                                            className={`px-3 py-2.5 whitespace-nowrap ${j === 1 ? "font-black text-white" : "text-white/80"}`}
                                         >
                                             {j === 1 ? (
                                                 <span className="inline-flex items-center gap-2">{v || "—"}<ChartHint open={chart.open === `${r.symbol}-${i}`} /></span>
                                             ) : (
                                                 v || "—"
+                                            )}
+                                        </td>
+                                    ))}
+                                    {([[r.ema9, r.d9, r.near9], [r.ema20, r.d20, r.near20]] as const).map(([ema, d, isNear], k) => (
+                                        <td key={k} className="px-3 py-2.5 text-right tabular-nums">
+                                            {ema === null ? (
+                                                <span className="text-white/30">—</span>
+                                            ) : (
+                                                <span className={isNear ? "font-black text-amber-300" : "text-white/80"}>₹{fmt(ema)}</span>
+                                            )}
+                                            {d !== null && (
+                                                <p className={`text-[10px] ${isNear ? "font-bold text-amber-300" : "text-muted-foreground"}`}>{`${d >= 0 ? "+" : ""}${d.toFixed(2)}%`}</p>
                                             )}
                                         </td>
                                     ))}
@@ -496,12 +507,8 @@ function PossibleTrades() {
                                             <span className="text-white/30">—</span>
                                         )}
                                     </td>
-                                    <td className={`px-3 py-2.5 text-right tabular-nums font-bold ${r.nearEntry ? "text-amber-300" : "text-white/60"}`}>
-                                        {r.distancePct === null ? "—" : `${r.distancePct >= 0 ? "+" : ""}${r.distancePct.toFixed(2)}%`}
-                                        {r.nearEntry && <p className="text-[10px] font-black uppercase tracking-wider">Near entry</p>}
-                                    </td>
                                 </tr>
-                                {chart.open === `${r.symbol}-${i}` && <StockChartRow symbol={r.symbol} colSpan={r.cells.length + 2} />}
+                                {chart.open === `${r.symbol}-${i}` && <StockChartRow symbol={r.symbol} colSpan={r.cells.length + 3} />}
                             </Fragment>
                             ))}
                         </tbody>

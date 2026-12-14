@@ -1,18 +1,24 @@
 // Alerts page: possible positional trades from the Weekly-Backtest workbook's backtest trades tab
-// (found by its gid, so a rename doesn't break it). Shows columns A, B, D, E, G, H, J with their
-// header names, rows from the last 30 days, and the current price; H is the entry point and rows
-// whose price is within NEAR_ENTRY_PCT of it are flagged. Read once per IST day.
+// (found by its gid, so a rename doesn't break it). Shows columns A, B, D, E, G with their
+// header names (not its H / J EMAs, which are frozen at the backtest date), rows from the last 30 days,
+// the current price, and each stock's latest weekly EMA 9 / EMA 20 from the EOD 'allstocks' tab
+// (columns BY / BZ). Rows whose price is within NEAR_EMA_PCT of either latest EMA are flagged.
+// Read once per IST day.
 import { google } from 'googleapis';
 import { getGoogleCredentialsHelper } from './credentialsHelper.js';
 import { getAccumulationData } from './accumulation-v2.js';
 
 const SHEET_ID = '1ZOBJbUIzlzacQXYZX8h9-Rhm_GSJIWIGbYXDFb37SgY';
 const TAB_GID = 1127320877;
-const COLUMNS = ['A', 'B', 'D', 'E', 'G', 'H', 'J'];
-const ENTRY_COL = 'H';
-const NEAR_ENTRY_PCT = 2;
+const COLUMNS = ['A', 'B', 'D', 'E', 'G'];
+const NEAR_EMA_PCT = 2;
 const DAYS = 30;
 const EOD_SHEET_ID = '1zINbPMxpI4qXSFFNuOn6U_dvrSwwPAfxUe2ORPIuj2I'; // 'current' tab: C = ID, E = price
+
+const ALLSTOCKS_SHEET_ID = '1uibGhhv6Zdil2aWk17fcq1U-csYUffBdQv3Relrgfog';
+const ALLSTOCKS_GID = 499780776;
+const WEEKLY_EMA9_COL = 'BY';
+const WEEKLY_EMA20_COL = 'BZ';
 
 let cached = null;
 let cachedDayKey = null;
@@ -45,6 +51,39 @@ export function parseDate(v) {
   return null;
 }
 
+/** Latest weekly EMA 9 / EMA 20 per symbol from 'allstocks' (BY / BZ), with those columns' header
+ *  names. byId is null if the read fails. */
+async function readWeeklyEmas(sheets) {
+  try {
+    const read = async (tab) => {
+      const header = (await sheets.spreadsheets.values.get({ spreadsheetId: ALLSTOCKS_SHEET_ID, range: `'${tab}'!1:1` })).data.values?.[0] || [];
+      const h = header.map((x) => str(x).toUpperCase());
+      // Symbol column: same rule as the EOD closes (SYMBOL, else ID, else C)
+      const idIdx = h.indexOf('SYMBOL') >= 0 ? h.indexOf('SYMBOL') : h.indexOf('ID') >= 0 ? h.indexOf('ID') : 2;
+      const idCol = idIdx < 26 ? String.fromCharCode(65 + idIdx) : 'C';
+      const res = await sheets.spreadsheets.values.batchGet({
+        spreadsheetId: ALLSTOCKS_SHEET_ID,
+        ranges: [idCol, WEEKLY_EMA9_COL, WEEKLY_EMA20_COL].map((c) => `'${tab}'!${c}2:${c}`),
+      });
+      const [ids = [], e9 = [], e20 = []] = res.data.valueRanges.map((v) => v.values || []);
+      const byId = {};
+      ids.forEach((row, i) => {
+        const id = str(row?.[0]).toUpperCase().replace(/\.NS$/, '');
+        const ema9 = num(e9[i]?.[0]);
+        const ema20 = num(e20[i]?.[0]);
+        if (id && (ema9 || ema20)) byId[id] = { ema9, ema20 };
+      });
+      return { byId, headers: [str(header[colIdx(WEEKLY_EMA9_COL)]), str(header[colIdx(WEEKLY_EMA20_COL)])] };
+    };
+    const meta = await sheets.spreadsheets.get({ spreadsheetId: ALLSTOCKS_SHEET_ID, fields: 'sheets.properties(sheetId,title)' });
+    const tab = meta.data.sheets?.find((x) => x.properties?.sheetId === ALLSTOCKS_GID)?.properties?.title || 'allstocks';
+    return { tab, ...(await read(tab)) };
+  } catch (e) {
+    console.warn('[possible-trades] Weekly EMAs unavailable:', e.message);
+    return { byId: null, headers: [] };
+  }
+}
+
 async function build() {
   const auth = new google.auth.GoogleAuth({
     credentials: getGoogleCredentialsHelper(),
@@ -74,7 +113,7 @@ async function build() {
   const recent = dateCol ? data.filter((r) => (parseDate(r[colIdx(dateCol)])?.getTime() ?? 0) >= cutoff) : data;
 
   // Current price: live 'current' tab price, else the latest EOD close (allstocks)
-  const [live, scan] = await Promise.all([
+  const [live, scan, weekly] = await Promise.all([
     sheets.spreadsheets.values
       .batchGet({ spreadsheetId: EOD_SHEET_ID, ranges: ["'current'!C2:C", "'current'!E2:E"] })
       .then((res) => {
@@ -89,21 +128,32 @@ async function build() {
       })
       .catch(() => ({})),
     getAccumulationData().catch(() => ({})),
+    readWeeklyEmas(sheets),
   ]);
   const eod = scan.eodById || {};
 
   const rows = recent.map((r) => {
     const symbol = str(r[colIdx(symbolCol)]).toUpperCase().replace(/\.NS$/, '');
-    const entry = num(r[colIdx(ENTRY_COL)]);
     const price = live[symbol] ?? eod[symbol]?.close ?? null;
-    const distancePct = price && entry ? Number((((price - entry) / entry) * 100).toFixed(2)) : null;
+    const ema9 = weekly.byId?.[symbol]?.ema9 ?? null;
+    const ema20 = weekly.byId?.[symbol]?.ema20 ?? null;
+    const pct = (ema) => (price && ema ? Number((((price - ema) / ema) * 100).toFixed(2)) : null);
+    const d9 = pct(ema9);
+    const d20 = pct(ema20);
+    const near9 = d9 !== null && Math.abs(d9) <= NEAR_EMA_PCT;
+    const near20 = d20 !== null && Math.abs(d20) <= NEAR_EMA_PCT;
     return {
       cells: COLUMNS.map((c) => str(r[colIdx(c)])),
       symbol,
       currentPrice: price,
       priceSource: live[symbol] ? 'live' : eod[symbol] ? 'eod' : null,
-      distancePct,
-      nearEntry: distancePct !== null && Math.abs(distancePct) <= NEAR_ENTRY_PCT,
+      ema9,
+      ema20,
+      d9,
+      d20,
+      near9,
+      near20,
+      near: near9 || near20,
       dateMs: dateCol ? parseDate(r[colIdx(dateCol)])?.getTime() ?? 0 : 0,
     };
   });
@@ -112,10 +162,12 @@ async function build() {
   return {
     tab,
     columns,
-    entryColumn: ENTRY_COL,
     dateColumn: dateCol || null,
     symbolColumn: symbolCol,
-    nearEntryPct: NEAR_ENTRY_PCT,
+    nearEmaPct: NEAR_EMA_PCT,
+    emaTab: weekly.tab || null,
+    emaHeaders: weekly.headers,
+    complete: weekly.byId !== null && Object.keys(weekly.byId).length > 0,
     days: DAYS,
     rows: rows.map(({ dateMs, ...r }) => r),
     checkedAt: new Date().toISOString(),
@@ -131,14 +183,17 @@ export default async function handler(req, res) {
       inFlight = build()
         .then((data) => {
           cached = data;
-          cachedDayKey = istDayKey(Date.now());
+          // Without the weekly EMAs, don't keep this copy for the day
+          cachedDayKey = data.complete ? istDayKey(Date.now()) : null;
           return data;
         })
         .finally(() => {
           inFlight = null;
         });
     }
-    return res.status(200).json(await inFlight);
+    const data = await inFlight;
+    if (!data.complete) res.setHeader('Cache-Control', 'public, s-maxage=60');
+    return res.status(200).json(data);
   } catch (e) {
     console.error('[possible-trades] Failed:', e.message);
     if (cached) return res.status(200).json(cached);
