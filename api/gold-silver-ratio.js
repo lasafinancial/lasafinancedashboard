@@ -1,6 +1,8 @@
 // Gold/Silver ratio for the admin Alerts screener: gold price ÷ silver price (USD per troy ounce,
 // COMEX futures GC=F and SI=F from Yahoo Finance's public chart API). Fetched once per IST day;
 // the rest of the day is served from memory and the CDN.
+import { requireAdmin } from './firebaseAdmin.js';
+
 const SYMBOLS = { gold: 'GC=F', silver: 'SI=F' };
 
 let cached = null;
@@ -31,9 +33,8 @@ async function fetchRatio() {
   };
 }
 
-export default async function handler(req, res) {
+async function handler(req, res) {
   const now = Date.now();
-  res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=600');
   if (cached && cachedDayKey === istDayKey(now)) return res.status(200).json(cached);
   try {
     if (!inFlight) {
@@ -55,3 +56,5 @@ export default async function handler(req, res) {
     return res.status(502).json({ error: 'Gold/Silver ratio unavailable', message: e.message });
   }
 }
+
+export default requireAdmin(handler);

@@ -4,7 +4,7 @@ import { Activity, AlertCircle, BellRing, Briefcase, CalendarDays, Coins, Crossh
 import { AlertSection } from "@/components/alerts/AlertSection";
 import { FnoRanking } from "@/components/alerts/FnoRanking";
 import { ChartHint, StockChartRow, useChartToggle } from "@/components/alerts/StockChartRow";
-import { getApiUrl } from "@/config/api";
+import { adminFetch } from "@/lib/adminFetch";
 import { useLiveData } from "@/hooks/useLiveData";
 import { EtfStrengthSection } from "@/pages/EtfScreener";
 
@@ -100,7 +100,7 @@ function GoldSilverSignal() {
     const { data, isLoading, isError } = useQuery<{ ratio: number; gold: number; silver: number; priceTime: string | null; source: string; stale?: boolean }>({
         queryKey: ["gold-silver-ratio"],
         queryFn: async () => {
-            const res = await fetch(getApiUrl("/api/gold-silver-ratio"));
+            const res = await adminFetch("/api/gold-silver-ratio");
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             return res.json();
         },
@@ -226,7 +226,7 @@ function FnoDoubledFromLow() {
     const { data, isLoading, isError } = useQuery<{ minMultiple: number; fnoCount: number; stocks: FnoDoubled[]; checkedAt: string }>({
         queryKey: ["fno-doubled"],
         queryFn: async () => {
-            const res = await fetch(getApiUrl("/api/fno-doubled"));
+            const res = await adminFetch("/api/fno-doubled");
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             return res.json();
         },
@@ -423,7 +423,7 @@ function PossibleTrades() {
     const { data, isLoading, isError } = useQuery<PossibleTrades>({
         queryKey: ["possible-trades"],
         queryFn: async () => {
-            const res = await fetch(getApiUrl("/api/possible-trades"));
+            const res = await adminFetch("/api/possible-trades");
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             return res.json();
         },
@@ -542,7 +542,7 @@ function PossibleDailyTrades() {
     const { data, isLoading, isError } = useQuery<{ tab: string; days: number; nearEmaPct: number; rows: DailyTrade[]; checkedAt: string }>({
         queryKey: ["possible-daily-trades"],
         queryFn: async () => {
-            const res = await fetch(getApiUrl("/api/possible-daily-trades"));
+            const res = await adminFetch("/api/possible-daily-trades");
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             return res.json();
         },
@@ -684,7 +684,7 @@ export function AlertsScreener() {
     const { data, isLoading, isError } = useQuery<{ alerts: Alert[]; nearEmaPct: number; error?: string }>({
         queryKey: ["accumulation-alerts"],
         queryFn: async () => {
-            const res = await fetch(getApiUrl("/api/accumulation-alerts"));
+            const res = await adminFetch("/api/accumulation-alerts");
             const body = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(body?.error || `HTTP ${res.status}`);
             return body;
@@ -701,7 +701,7 @@ export function AlertsScreener() {
     const checkNow = async () => {
         setChecking(true);
         try {
-            const res = await fetch(getApiUrl("/api/accumulation-alerts?run=1"));
+            const res = await adminFetch("/api/accumulation-alerts?run=1");
             if (res.ok) queryClient.setQueryData(["accumulation-alerts"], await res.json());
         } finally {
             setChecking(false);

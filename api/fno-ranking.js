@@ -5,6 +5,7 @@
 import { google } from 'googleapis';
 import { getGoogleCredentialsHelper } from './credentialsHelper.js';
 import { parseDate } from './possible-trades.js';
+import { requireAdmin } from './firebaseAdmin.js';
 
 const SHEET_ID = '1EHB65PXFold-zCt-QkMzI_nfbZTuy4hEeS9G1naXhZQ';
 const TAB_GID = 1205935421;
@@ -99,8 +100,7 @@ async function build() {
   return { tab, ...parseRanking(values), checkedAt: new Date().toISOString() };
 }
 
-export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 'public, s-maxage=900, stale-while-revalidate=600');
+async function handler(req, res) {
   if (cached && Date.now() - cachedAt < CACHE_MS) return res.status(200).json(cached);
   try {
     if (!inFlight) {
@@ -117,7 +117,6 @@ export default async function handler(req, res) {
         });
     }
     const data = await inFlight;
-    if (!data.stocks.length) res.setHeader('Cache-Control', 'public, s-maxage=60');
     return res.status(200).json(data);
   } catch (e) {
     console.error('[fno-ranking] Failed:', e.message);
@@ -125,3 +124,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'F&O ranking unavailable', message: e.message });
   }
 }
+
+export default requireAdmin(handler);

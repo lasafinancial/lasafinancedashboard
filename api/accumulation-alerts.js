@@ -5,7 +5,7 @@
 import { google } from 'googleapis';
 import { getGoogleCredentialsHelper } from './credentialsHelper.js';
 import { getAccumulationData } from './accumulation-v2.js';
-import { getAdminDb, admin } from './firebaseAdmin.js';
+import { getAdminDb, admin, requireAdmin } from './firebaseAdmin.js';
 
 const NEAR_EMA_PCT = 2;
 const POST_CLOSE_MINUTES = 15 * 60 + 45; // 3:45 PM IST
@@ -122,8 +122,7 @@ async function runDailyCheck(db, dateKey, manual = false) {
   return count;
 }
 
-export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store');
+async function handler(req, res) {
   const db = getAdminDb();
   if (!db) {
     return res.status(503).json({ error: 'Alerts need FIREBASE_SERVICE_ACCOUNT_KEY (or FIREBASE_SERVICE_ACCOUNT_KEY_BASE64) to be set in Vercel.' });
@@ -151,3 +150,5 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Failed to load alerts', message: e.message });
   }
 }
+
+export default requireAdmin(handler);

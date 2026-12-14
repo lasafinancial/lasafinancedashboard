@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ListOrdered, Loader2 } from "lucide-react";
 import { AlertSection } from "@/components/alerts/AlertSection";
 import { ChartHint, StockChartRow, useChartToggle } from "@/components/alerts/StockChartRow";
-import { getApiUrl } from "@/config/api";
+import { adminFetch } from "@/lib/adminFetch";
 
 type Ranked = {
     date: string;
@@ -32,7 +32,7 @@ export function FnoRanking() {
     const { data, isLoading, isError } = useQuery<{ date: string | null; stocks: Ranked[] }>({
         queryKey: ["fno-ranking"],
         queryFn: async () => {
-            const res = await fetch(getApiUrl("/api/fno-ranking"));
+            const res = await adminFetch("/api/fno-ranking");
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             return res.json();
         },
