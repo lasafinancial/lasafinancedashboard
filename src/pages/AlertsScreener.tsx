@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, AlertCircle, BellRing, Briefcase, CalendarDays, Coins, Crosshair, Layers, Loader2, RefreshCw, TrendingUp, Zap } from "lucide-react";
 import { AlertSection } from "@/components/alerts/AlertSection";
+import { FnoRanking } from "@/components/alerts/FnoRanking";
 import { ChartHint, StockChartRow, useChartToggle } from "@/components/alerts/StockChartRow";
 import { getApiUrl } from "@/config/api";
 import { useLiveData } from "@/hooks/useLiveData";
@@ -623,6 +624,7 @@ function PossibleDailyTrades() {
 
 const SECTION_LINKS = [
     { id: "fno-ema", label: "F&O near EMA" },
+    { id: "fno-ranking", label: "F&O Ranking" },
     { id: "nifty", label: "NIFTY" },
     { id: "gold-silver", label: "Gold / Silver" },
     { id: "etf-strength", label: "ETF Strength" },
@@ -811,6 +813,7 @@ export function AlertsScreener() {
                     )}
                 </AlertSection>
 
+                <FnoRanking />
                 <NiftySignal />
                 <GoldSilverSignal />
                 <EtfStrengthSection />
