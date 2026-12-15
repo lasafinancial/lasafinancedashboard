@@ -6,7 +6,6 @@
 import { google } from 'googleapis';
 import { getGoogleCredentialsHelper } from './credentialsHelper.js';
 import { getAccumulationData } from './accumulation-v2.js';
-import { requireAdmin } from './firebaseAdmin.js';
 
 const EOD_SHEET_ID = '1zINbPMxpI4qXSFFNuOn6U_dvrSwwPAfxUe2ORPIuj2I';
 const MIN_MULTIPLE = 2;
@@ -65,8 +64,9 @@ async function build() {
   return { minMultiple: MIN_MULTIPLE, fnoCount: fno.size, complete: !!scan.complete, stocks, checkedAt: new Date().toISOString() };
 }
 
-async function handler(req, res) {
+export default async function handler(req, res) {
   const now = Date.now();
+  res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=600');
   if (cached && cachedDayKey === istDayKey(now)) return res.status(200).json(cached);
   try {
     if (!inFlight) {
@@ -90,5 +90,3 @@ async function handler(req, res) {
     return res.status(500).json({ error: 'F&O list unavailable', message: e.message });
   }
 }
-
-export default requireAdmin(handler);

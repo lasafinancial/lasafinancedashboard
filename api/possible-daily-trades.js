@@ -5,7 +5,6 @@ import { google } from 'googleapis';
 import { getGoogleCredentialsHelper } from './credentialsHelper.js';
 import { parseDate } from './possible-trades.js';
 import { getAccumulationData } from './accumulation-v2.js';
-import { requireAdmin } from './firebaseAdmin.js';
 
 const SHEET_ID = '1EHB65PXFold-zCt-QkMzI_nfbZTuy4hEeS9G1naXhZQ';
 const TAB_GID = 2140531838;
@@ -104,8 +103,9 @@ async function build() {
   };
 }
 
-async function handler(req, res) {
+export default async function handler(req, res) {
   const now = Date.now();
+  res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=600');
   if (cached && cachedDayKey === istDayKey(now)) return res.status(200).json(cached);
   try {
     if (!inFlight) {
@@ -126,5 +126,3 @@ async function handler(req, res) {
     return res.status(500).json({ error: 'Possible daily trades unavailable', message: e.message });
   }
 }
-
-export default requireAdmin(handler);
