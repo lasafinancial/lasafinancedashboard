@@ -80,6 +80,17 @@ const screenerOptions = [
         isPaid: isPaidScreener("/screeners/intraday-breakout")
     },
     {
+        path: "/screeners/intraday-breakdown",
+        label: "Intraday Breakdown",
+        description: "Stocks breaking down during the session, for the current and the previous trading day, current day on top.",
+        icon: TrendingDown,
+        color: "text-rose-400",
+        bgColor: "bg-rose-400/10",
+        borderColor: "group-hover:border-rose-400/50",
+        gradient: "from-rose-400/20 to-transparent",
+        isPaid: isPaidScreener("/screeners/intraday-breakdown")
+    },
+    {
         path: "/screeners/intraday-reversal",
         label: "Intraday Reversal",
         description: "Live pullback-to-reversal detection using Heikin-Ashi analysis. Catches stocks reversing after an intraday breakout.",

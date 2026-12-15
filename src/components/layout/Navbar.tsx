@@ -291,6 +291,18 @@ const Navbar = ({ selectedCountry, onCountryChange }: NavbarProps) => {
                       )}
                       {isAdmin && (
                       <Link
+                        to="/screeners/intraday-breakdown"
+                        onClick={() => setIsScreenersOpen(false)}
+                        className="block px-3 py-2.5 rounded-lg hover:bg-primary/10 transition-colors group/item mt-1 text-left"
+                      >
+                        <div className="flex flex-col">
+                          <span className="text-sm font-semibold flex items-center gap-2 whitespace-nowrap">Intraday Breakdown <ScreenerTierBadge path="/screeners/intraday-breakdown" /></span>
+                          <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Breakdown Momentum</span>
+                        </div>
+                      </Link>
+                      )}
+                      {isAdmin && (
+                      <Link
                         to="/screeners/intraday-reversal"
                         onClick={() => setIsScreenersOpen(false)}
                         className="block px-3 py-2.5 rounded-lg hover:bg-primary/10 transition-colors group/item mt-1 text-left"
@@ -638,6 +650,7 @@ const Navbar = ({ selectedCountry, onCountryChange }: NavbarProps) => {
                               {FEATURE_FLAGS.ENABLE_REVERSAL_SCREENER && isAdmin && <Link to="/screeners/support-reversal" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Reversal</Link>}
                               {FEATURE_FLAGS.ENABLE_REACTION_ZONE_SCREENER && isAdmin && <Link to="/screeners/reaction-zone" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Reaction Zone</Link>}
                               {isAdmin && <Link to="/screeners/intraday-breakout" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Intraday Volume Breakout</Link>}
+                              {isAdmin && <Link to="/screeners/intraday-breakdown" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Intraday Breakdown</Link>}
                               {isAdmin && <Link to="/screeners/intraday-reversal" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Intraday Reversal</Link>}
                               <Link to="/screeners/intraday-breakout-scanner" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Mean Reversion</Link>
 

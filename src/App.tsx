@@ -21,6 +21,7 @@ import NearResistance from "@/pages/NearResistance";
 import SupportReversal from "@/pages/SupportReversal";
 import ReactionZone from "@/pages/ReactionZone";
 import IntradayBreakout from "@/pages/IntradayBreakout";
+import IntradayBreakdown from "@/pages/IntradayBreakdown";
 import IntradayBreakoutScanner from "@/pages/IntradayBreakoutScanner";
 import IntradayReversal from "@/pages/IntradayReversal";
 import BreakoutBoardV1 from "@/pages/BreakoutBoardV1";
@@ -221,6 +222,7 @@ const AppContent = () => {
             <Route path="/screeners/support-reversal" element={FEATURE_FLAGS.ENABLE_REVERSAL_SCREENER ? <AdminRoute><SupportReversal /></AdminRoute> : <Navigate to="/screeners" replace />} />
             <Route path="/screeners/reaction-zone" element={FEATURE_FLAGS.ENABLE_REACTION_ZONE_SCREENER ? <AdminRoute><ReactionZone /></AdminRoute> : <Navigate to="/screeners" replace />} />
             <Route path="/screeners/intraday-breakout" element={<AdminRoute><IntradayBreakout /></AdminRoute>} />
+            <Route path="/screeners/intraday-breakdown" element={<AdminRoute><IntradayBreakdown /></AdminRoute>} />
             <Route path="/screeners/intraday-breakout-scanner" element={<ProtectedRoute allowAnonymous><IntradayBreakoutScanner /></ProtectedRoute>} />
             <Route path="/screeners/intraday-reversal" element={<AdminRoute><IntradayReversal /></AdminRoute>} />
             <Route path="/screeners/nifty-analysis" element={<AdminRoute><NiftyAnalysis /></AdminRoute>} />
