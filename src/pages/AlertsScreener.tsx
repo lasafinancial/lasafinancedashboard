@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, AlertCircle, BellRing, Briefcase, CalendarDays, Coins, Crosshair, Layers, Loader2, RefreshCw, TrendingUp, Zap } from "lucide-react";
 import { AlertSection } from "@/components/alerts/AlertSection";
 import { FnoRanking } from "@/components/alerts/FnoRanking";
+import { IntradayBreakdownAlert } from "@/components/alerts/IntradayBreakdownAlert";
 import { ChartHint, StockChartRow, useChartToggle } from "@/components/alerts/StockChartRow";
 import { getApiUrl } from "@/config/api";
 import { useLiveData } from "@/hooks/useLiveData";
@@ -629,6 +630,7 @@ const SECTION_LINKS = [
     { id: "gold-silver", label: "Gold / Silver" },
     { id: "etf-strength", label: "ETF Strength" },
     { id: "intraday-925", label: "Intraday 9:25" },
+    { id: "intraday-breakdown", label: "Intraday Breakdown" },
     { id: "fno-2x", label: "F&O 2× from Low" },
     { id: "open-trades", label: "Open Trades" },
     { id: "possible-trades", label: "Possible Trades" },
@@ -818,6 +820,7 @@ export function AlertsScreener() {
                 <GoldSilverSignal />
                 <EtfStrengthSection />
                 <Intraday925 />
+                <IntradayBreakdownAlert />
                 <FnoDoubledFromLow />
                 <OpenTrades />
                 <PossibleTrades />

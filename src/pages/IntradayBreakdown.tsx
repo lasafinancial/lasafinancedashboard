@@ -134,7 +134,9 @@ export function IntradayBreakdown() {
                                                                     </td>
                                                                 );
                                                             const neg = isNum(v) && v.trim().startsWith("-");
-                                                            const color = isMove(c.h) && isNum(v) ? (neg ? "text-rose-400 font-bold" : "text-emerald-400 font-bold") : "text-white/80";
+                                                            // "Down" / "Below" columns hold the size of the fall as a positive number: always red
+                                                            const fall = /DOWN|BELOW/i.test(c.h);
+                                                            const color = isMove(c.h) && isNum(v) ? (fall || neg ? "text-rose-400 font-bold" : "text-emerald-400 font-bold") : "text-white/80";
                                                             return (
                                                                 <td key={c.i} className={`px-3 py-2 ${v.length > 40 ? "min-w-[280px] text-xs leading-relaxed" : "whitespace-nowrap"} ${color}`}>
                                                                     {v || "—"}
