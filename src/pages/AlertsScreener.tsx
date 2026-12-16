@@ -170,7 +170,7 @@ function Intraday925() {
     const found = rows.filter((r) => search.match(r.symbol));
 
     return (
-        <AlertSection id="intraday-925" title="Intraday · 9:25 AM" icon={Zap} badge={snap ? rows.length : undefined} summary={`More than ${INTRADAY_ABOVE_PCT}% above resistance at 9:25 AM · once a day`}>
+        <AlertSection id="intraday-925" title="Intraday Breakout 9:25 AM" icon={Zap} badge={snap ? rows.length : undefined} summary={`More than ${INTRADAY_ABOVE_PCT}% above resistance at 9:25 AM · once a day`}>
             <p className="text-[13px] text-muted-foreground/60 mb-4">
                 Stocks trading more than {INTRADAY_ABOVE_PCT}% above resistance at 9:25 AM (Breakout Board, latest session). Checked once a day.
             </p>
@@ -271,7 +271,7 @@ function FnoDoubledFromLow() {
                         <thead className="sticky top-0 z-10 bg-[#0f172a] shadow-[inset_0_-1px_0_rgba(255,255,255,0.1)] text-[11px] font-black text-white/60 uppercase tracking-widest">
                             <tr>
                                 <th className="px-3 py-3 text-left">Stock</th>
-                                <th className="px-3 py-3 text-right">Price</th>
+                                <th className="px-3 py-3 text-right whitespace-nowrap">Current Price</th>
                                 <th className="px-3 py-3 text-right">52W Low</th>
                                 <th className="px-3 py-3 text-right">× from Low</th>
                                 <th className="px-3 py-3 text-right">52W High</th>
@@ -349,7 +349,7 @@ function OpenTradesTable({ title, trades, q }: { title: string; trades: OpenTrad
                                 <th className="px-3 py-3 text-left">Stock</th>
                                 <th className="px-3 py-3 text-left">Initiated</th>
                                 <th className="px-3 py-3 text-right">Buy</th>
-                                <th className="px-3 py-3 text-right">Current</th>
+                                <th className="px-3 py-3 text-right whitespace-nowrap">Current Price</th>
                                 <th className="px-3 py-3 text-right">Target</th>
                             </tr>
                         </thead>
@@ -461,8 +461,8 @@ function PossibleTrades() {
     const near = rows.filter((r) => r.near).length;
     const search = useStockSearch();
     const found = rows.filter((r) => search.match(r.symbol, r.cells[1]));
-    // Sheet columns to show (Entry Date and Entry Close hidden); Current goes right after the symbol
-    const HIDDEN = ["ENTRYDATE", "ENTRYCLOSE"];
+    // Sheet columns to show (Entry Date, Entry Close and Entry RSI hidden); Current goes right after the symbol
+    const HIDDEN = ["ENTRYDATE", "ENTRYCLOSE", "ENTRYRSI"];
     const shown = (data?.columns ?? [])
         .map((c, j) => ({ ...c, j }))
         .filter((c) => !HIDDEN.includes(c.label.toUpperCase().replace(/[^A-Z]/g, "")));
@@ -475,7 +475,7 @@ function PossibleTrades() {
             title="Possible Positional Trades"
             icon={Crosshair}
             badge={data ? `${rows.length}${near ? ` · ${near} near EMA` : ""}` : undefined}
-            summary={data ? `${data.tab} · last ${data.days} days · highlighted when within ${data.nearEmaPct}% of the latest weekly EMA 9 / EMA 20 · once a day` : "Backtest trades · last 30 days · once a day"}
+            summary={data ? `${data.tab} · last ${data.days} days · green when within ${data.nearEmaPct}% of the latest weekly EMA 9 / EMA 20 · once a day` : "Backtest trades · last 30 days · once a day"}
         >
             {isLoading ? (
                 <Loader2 className="w-6 h-6 text-primary animate-spin my-6" />
@@ -498,14 +498,14 @@ function PossibleTrades() {
                                         {c.label}
                                     </th>
                                 ))}
-                                <th className="px-3 py-3 text-left whitespace-nowrap">Current</th>
+                                <th className="px-3 py-3 text-left whitespace-nowrap">Current Price</th>
                                 {rest.map((c) => (
                                     <th key={c.col} className="px-3 py-3 text-left whitespace-nowrap">
                                         {c.label}
                                     </th>
                                 ))}
-                                <th className="px-3 py-3 text-right whitespace-nowrap text-amber-300">EMA 9 (W)</th>
-                                <th className="px-3 py-3 text-right whitespace-nowrap text-amber-300">EMA 20 (W)</th>
+                                <th className="px-3 py-3 text-right whitespace-nowrap text-emerald-300">EMA 9 (W)</th>
+                                <th className="px-3 py-3 text-right whitespace-nowrap text-emerald-300">EMA 20 (W)</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -513,7 +513,7 @@ function PossibleTrades() {
                                 <Fragment key={`${r.symbol}-${i}`}>
                                 <tr
                                     onClick={() => chart.toggle(`${r.symbol}-${i}`)}
-                                    className={`group cursor-pointer border-b border-white/5 ${r.near ? "bg-amber-500/15 hover:bg-amber-500/20" : "hover:bg-white/[0.03]"}`}
+                                    className={`group cursor-pointer border-b border-white/5 ${r.near ? "bg-emerald-500/25 hover:bg-emerald-500/30" : "hover:bg-white/[0.03]"}`}
                                 >
                                     {[...lead, null, ...rest].map((c) => {
                                         if (!c)
@@ -545,10 +545,10 @@ function PossibleTrades() {
                                             {ema === null ? (
                                                 <span className="text-white/30">—</span>
                                             ) : (
-                                                <span className={isNear ? "font-black text-amber-300" : "text-white/80"}>₹{fmt(ema)}</span>
+                                                <span className={isNear ? "font-black text-emerald-300" : "text-white/80"}>₹{fmt(ema)}</span>
                                             )}
                                             {d !== null && (
-                                                <p className={`text-[10px] ${isNear ? "font-bold text-amber-300" : "text-muted-foreground"}`}>{`${d >= 0 ? "+" : ""}${d.toFixed(2)}%`}</p>
+                                                <p className={`text-[10px] ${isNear ? "font-bold text-emerald-300" : "text-muted-foreground"}`}>{`${d >= 0 ? "+" : ""}${d.toFixed(2)}%`}</p>
                                             )}
                                         </td>
                                     ))}
@@ -622,13 +622,12 @@ function PossibleDailyTrades() {
                         <NoMatch q={search.q} />
                     ) : (
                 <div className="overflow-auto max-h-[70vh] rounded-xl border border-white/10 bg-[#0f172a]/50">
-                    <table className="w-full text-sm min-w-[760px]">
+                    <table className="w-full text-sm min-w-[640px]">
                         <thead className="sticky top-0 z-10 bg-[#0f172a] shadow-[inset_0_-1px_0_rgba(255,255,255,0.1)] text-[11px] font-black text-white/60 uppercase tracking-widest">
                             <tr>
                                 <th className="px-3 py-3 text-left">Date</th>
                                 <th className="px-3 py-3 text-left">ID</th>
-                                <th className="px-3 py-3 text-right">Close</th>
-                                <th className="px-3 py-3 text-right">Current</th>
+                                <th className="px-3 py-3 text-right whitespace-nowrap">Current Price</th>
                                 <th className="px-3 py-3 text-right">EMA 9 (D)</th>
                                 <th className="px-3 py-3 text-right">EMA 20 (D)</th>
                             </tr>
@@ -644,7 +643,6 @@ function PossibleDailyTrades() {
                                     <td className="px-3 py-2.5 font-black text-white">
                                         <span className="inline-flex items-center gap-2">{r.id}<ChartHint open={chart.open === `${r.id}-${r.date}-${i}`} /></span>
                                     </td>
-                                    <td className="px-3 py-2.5 text-right tabular-nums text-white/80">₹{fmt(r.close)}</td>
                                     <td className="px-3 py-2.5 text-right tabular-nums">
                                         {r.currentPrice ? (
                                             <>
@@ -664,7 +662,7 @@ function PossibleDailyTrades() {
                                         <p className={`text-[10px] ${r.near20 ? "text-emerald-300 font-bold" : "text-muted-foreground"}`}>{pct(r.d20)}</p>
                                     </td>
                                 </tr>
-                                {chart.open === `${r.id}-${r.date}-${i}` && <StockChartRow symbol={r.id} colSpan={6} />}
+                                {chart.open === `${r.id}-${r.date}-${i}` && <StockChartRow symbol={r.id} colSpan={5} />}
                             </Fragment>
                             ))}
                         </tbody>
@@ -683,7 +681,7 @@ const SECTION_LINKS = [
     { id: "nifty", label: "NIFTY" },
     { id: "gold-silver", label: "Gold / Silver" },
     { id: "etf-strength", label: "ETF Strength" },
-    { id: "intraday-925", label: "Intraday 9:25" },
+    { id: "intraday-925", label: "Intraday Breakout 9:25" },
     { id: "intraday-breakdown", label: "Intraday Breakdown" },
     { id: "fno-2x", label: "F&O 2× from Low" },
     { id: "open-trades", label: "Open Trades" },
@@ -824,7 +822,7 @@ export function AlertsScreener() {
                                         <th className="px-3 py-3 text-left">Date &amp; Time (IST)</th>
                                         <th className="px-3 py-3 text-left">Stock</th>
                                         <th className="px-3 py-3 text-left">Near</th>
-                                        <th className="px-3 py-3 text-right">Price</th>
+                                        <th className="px-3 py-3 text-right whitespace-nowrap">Current Price</th>
                                         <th className="px-3 py-3 text-right">EMA 9 (W)</th>
                                         <th className="px-3 py-3 text-right">EMA 20 (W)</th>
                                     </tr>

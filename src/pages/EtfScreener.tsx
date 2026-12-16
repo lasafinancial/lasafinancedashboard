@@ -217,7 +217,7 @@ function EtfStrength({ embedded = false }: { embedded?: boolean }) {
                                     <tr>
                                         <Th f="id" right={false}>ETF</Th>
                                         <Th f="close">Close ({weekly ? "W" : "D"})</Th>
-                                        <Th f="current">Current</Th>
+                                        <Th f="current">Current Price</Th>
                                         <Th f="obvSignal" right={false}>Strength</Th>
                                         <Th f="weeklyRsi">RSI (W)</Th>
                                         <Th f="dailyRsi">RSI (D)</Th>
