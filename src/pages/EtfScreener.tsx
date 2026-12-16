@@ -211,10 +211,10 @@ function EtfStrength({ embedded = false }: { embedded?: boolean }) {
                             <span className="text-xs text-white/40 ml-1">{rows.length} shown</span>
                         </div>
 
-                        <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0f172a]/50">
+                        <div className="overflow-auto max-h-[70vh] rounded-xl border border-white/10 bg-[#0f172a]/50">
                             <table className="w-full text-sm min-w-[980px]">
-                                <thead className="text-[11px] font-black text-white/60 uppercase tracking-widest">
-                                    <tr className="border-b border-white/10">
+                                <thead className="sticky top-0 z-10 bg-[#0f172a] shadow-[inset_0_-1px_0_rgba(255,255,255,0.1)] text-[11px] font-black text-white/60 uppercase tracking-widest">
+                                    <tr>
                                         <Th f="id" right={false}>ETF</Th>
                                         <Th f="close">Close ({weekly ? "W" : "D"})</Th>
                                         <Th f="current">Current</Th>

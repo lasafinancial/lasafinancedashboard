@@ -53,7 +53,7 @@ export function parseDate(v) {
 
 /** Latest weekly EMA 9 / EMA 20 per symbol from 'allstocks' (BY / BZ), with those columns' header
  *  names. byId is null if the read fails. */
-async function readWeeklyEmas(sheets) {
+export async function readWeeklyEmas(sheets) {
   try {
     const read = async (tab) => {
       const header = (await sheets.spreadsheets.values.get({ spreadsheetId: ALLSTOCKS_SHEET_ID, range: `'${tab}'!1:1` })).data.values?.[0] || [];

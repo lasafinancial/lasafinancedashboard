@@ -19,17 +19,24 @@ type Ranked = {
     rr: number | null;
     days: number | null;
     reason: string;
+    ema9?: number | null;
+    ema20?: number | null;
+    d9?: number | null;
+    d20?: number | null;
+    near9?: boolean;
+    near20?: boolean;
 };
 
 const PREVIEW_ROWS = 20;
-const price = (n: number | null) => (n === null ? "—" : `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`);
+const pct = (n: number | null | undefined) => (n === null || n === undefined ? "—" : `${n >= 0 ? "+" : ""}${n.toFixed(2)}%`);
+const price = (n: number | null | undefined) => (n === null || n === undefined ? "—" : `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`);
 
 /** F&O stocks ranked by direction, latest date only (Stocks_Analysis tab) */
 export function FnoRanking() {
     const chart = useChartToggle();
     const [picked, setPicked] = useState<string | null>(null);
     const [showAll, setShowAll] = useState(false);
-    const { data, isLoading, isError } = useQuery<{ date: string | null; stocks: Ranked[] }>({
+    const { data, isLoading, isError } = useQuery<{ date: string | null; stocks: Ranked[]; nearEmaPct?: number }>({
         queryKey: ["fno-ranking"],
         queryFn: async () => {
             const res = await fetch(getApiUrl("/api/fno-ranking"));
@@ -52,7 +59,7 @@ export function FnoRanking() {
             title="F&O Ranking"
             icon={ListOrdered}
             badge={data?.date ? `${data.date} · ${stocks.length}` : undefined}
-            summary="F&O stocks ranked by probability, with entry, stop loss and target · latest date only"
+            summary={`F&O stocks ranked by probability, with entry, stop loss, target and weekly EMA 9 / EMA 20 · green when EMA 9 is above EMA 20 · EMA % in amber when within ${data?.nearEmaPct ?? 2}% · latest date only`}
         >
             {isLoading ? (
                 <Loader2 className="w-6 h-6 text-primary animate-spin my-6" />
@@ -80,15 +87,17 @@ export function FnoRanking() {
                             </button>
                         ))}
                     </div>
-                    <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0f172a]/50">
-                        <table className="w-full text-sm min-w-[1180px]">
-                            <thead className="text-[11px] font-black text-white/60 uppercase tracking-widest">
-                                <tr className="border-b border-white/10">
+                    <div className="overflow-auto max-h-[70vh] rounded-xl border border-white/10 bg-[#0f172a]/50">
+                        <table className="w-full text-sm min-w-[1380px]">
+                            <thead className="sticky top-0 z-10 bg-[#0f172a] shadow-[inset_0_-1px_0_rgba(255,255,255,0.1)] text-[11px] font-black text-white/60 uppercase tracking-widest">
+                                <tr>
                                     <th className="px-3 py-3 text-left">Date</th>
                                     <th className="px-3 py-3 text-right">Rank</th>
                                     <th className="px-3 py-3 text-left">Stock</th>
                                     <th className="px-3 py-3 text-right">Prob %</th>
                                     <th className="px-3 py-3 text-right">Close</th>
+                                    <th className="px-3 py-3 text-right whitespace-nowrap">EMA 9 (W)</th>
+                                    <th className="px-3 py-3 text-right whitespace-nowrap">EMA 20 (W)</th>
                                     <th className="px-3 py-3 text-right">Entry</th>
                                     <th className="px-3 py-3 text-right">Stop Loss</th>
                                     <th className="px-3 py-3 text-right">Target</th>
@@ -100,7 +109,9 @@ export function FnoRanking() {
                             <tbody>
                                 {rows.map((r) => (
                                     <Fragment key={r.symbol}>
-                                        <tr onClick={() => chart.toggle(r.symbol)} className="group cursor-pointer border-b border-white/5 hover:bg-white/[0.03] tabular-nums">
+                                        <tr onClick={() => chart.toggle(r.symbol)} className={`group cursor-pointer border-b border-white/5 tabular-nums ${
+                                                r.ema9 != null && r.ema20 != null && r.ema9 > r.ema20 ? "bg-emerald-500/25 hover:bg-emerald-500/30" : "hover:bg-white/[0.03]"
+                                            }`}>
                                             <td className="px-3 py-2.5 whitespace-nowrap text-white/80">{r.date}</td>
                                             <td className="px-3 py-2.5 text-right font-bold text-white/80">{r.rank}</td>
                                             <td className="px-3 py-2.5 whitespace-nowrap">
@@ -112,6 +123,12 @@ export function FnoRanking() {
                                             </td>
                                             <td className="px-3 py-2.5 text-right font-bold text-white">{r.prob ?? "—"}</td>
                                             <td className="px-3 py-2.5 text-right text-white/80">{price(r.close)}</td>
+                                            {([[r.ema9, r.d9, r.near9], [r.ema20, r.d20, r.near20]] as const).map(([ema, d, near], k) => (
+                                                <td key={k} className="px-3 py-2.5 text-right whitespace-nowrap">
+                                                    <span className="text-white/80">{price(ema)}</span>
+                                                    <p className={`text-[10px] ${near ? "text-amber-300 font-bold" : "text-muted-foreground"}`}>{pct(d)}</p>
+                                                </td>
+                                            ))}
                                             <td className="px-3 py-2.5 text-right font-bold text-amber-300">{price(r.entry)}</td>
                                             <td className="px-3 py-2.5 text-right font-bold text-rose-400">{price(r.stopLoss)}</td>
                                             <td className="px-3 py-2.5 text-right font-bold text-emerald-300">{price(r.target)}</td>
@@ -119,7 +136,7 @@ export function FnoRanking() {
                                             <td className="px-3 py-2.5 text-right text-white/80">{r.days ?? "—"}</td>
                                             <td className="px-3 py-2.5 min-w-[300px] text-xs leading-relaxed text-white/70">{r.reason || "—"}</td>
                                         </tr>
-                                        {chart.open === r.symbol && <StockChartRow symbol={r.symbol} colSpan={11} />}
+                                        {chart.open === r.symbol && <StockChartRow symbol={r.symbol} colSpan={13} />}
                                     </Fragment>
                                 ))}
                             </tbody>

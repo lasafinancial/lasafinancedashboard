@@ -176,10 +176,10 @@ function Intraday925() {
             ) : rows.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-6">No stocks were more than {INTRADAY_ABOVE_PCT}% above resistance at 9:25 AM.</p>
             ) : (
-                <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0f172a]/50">
+                <div className="overflow-auto max-h-[70vh] rounded-xl border border-white/10 bg-[#0f172a]/50">
                     <table className="w-full text-sm min-w-[640px]">
-                        <thead className="text-[11px] font-black text-white/60 uppercase tracking-widest">
-                            <tr className="border-b border-white/10">
+                        <thead className="sticky top-0 z-10 bg-[#0f172a] shadow-[inset_0_-1px_0_rgba(255,255,255,0.1)] text-[11px] font-black text-white/60 uppercase tracking-widest">
+                            <tr>
                                 <th className="px-3 py-3 text-left">Symbol</th>
                                 <th className="px-3 py-3 text-right">Price at 9:25</th>
                                 <th className="px-3 py-3 text-right">Resistance</th>
@@ -249,10 +249,10 @@ function FnoDoubledFromLow() {
             ) : rows.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-6">No F&amp;O stock is at 2× its 52-week low right now.</p>
             ) : (
-                <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0f172a]/50">
+                <div className="overflow-auto max-h-[70vh] rounded-xl border border-white/10 bg-[#0f172a]/50">
                     <table className="w-full text-sm min-w-[700px]">
-                        <thead className="text-[11px] font-black text-white/60 uppercase tracking-widest">
-                            <tr className="border-b border-white/10">
+                        <thead className="sticky top-0 z-10 bg-[#0f172a] shadow-[inset_0_-1px_0_rgba(255,255,255,0.1)] text-[11px] font-black text-white/60 uppercase tracking-widest">
+                            <tr>
                                 <th className="px-3 py-3 text-left">Stock</th>
                                 <th className="px-3 py-3 text-right">Price</th>
                                 <th className="px-3 py-3 text-right">52W Low</th>
@@ -322,10 +322,10 @@ function OpenTradesTable({ title, trades }: { title: string; trades: OpenTrade[]
             {trades.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-3">No open trades.</p>
             ) : (
-                <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0f172a]/50">
+                <div className="overflow-auto max-h-[70vh] rounded-xl border border-white/10 bg-[#0f172a]/50">
                     <table className="w-full text-sm min-w-[640px]">
-                        <thead className="text-[11px] font-black text-white/60 uppercase tracking-widest">
-                            <tr className="border-b border-white/10">
+                        <thead className="sticky top-0 z-10 bg-[#0f172a] shadow-[inset_0_-1px_0_rgba(255,255,255,0.1)] text-[11px] font-black text-white/60 uppercase tracking-widest">
+                            <tr>
                                 <th className="px-3 py-3 text-left">Gain / Loss</th>
                                 <th className="px-3 py-3 text-left">Stock</th>
                                 <th className="px-3 py-3 text-left">Initiated</th>
@@ -454,10 +454,10 @@ function PossibleTrades() {
             ) : rows.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-6">No trades in the last {data.days} days.</p>
             ) : (
-                <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0f172a]/50">
+                <div className="overflow-auto max-h-[70vh] rounded-xl border border-white/10 bg-[#0f172a]/50">
                     <table className="w-full text-sm min-w-[900px]">
-                        <thead className="text-[11px] font-black text-white/60 uppercase tracking-widest">
-                            <tr className="border-b border-white/10">
+                        <thead className="sticky top-0 z-10 bg-[#0f172a] shadow-[inset_0_-1px_0_rgba(255,255,255,0.1)] text-[11px] font-black text-white/60 uppercase tracking-widest">
+                            <tr>
                                 {data.columns.map((c) => (
                                     <th key={c.col} className="px-3 py-3 text-left whitespace-nowrap">
                                         {c.label}
@@ -569,10 +569,10 @@ function PossibleDailyTrades() {
             ) : rows.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-6">No stocks in the last {data.days} days.</p>
             ) : (
-                <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0f172a]/50">
+                <div className="overflow-auto max-h-[70vh] rounded-xl border border-white/10 bg-[#0f172a]/50">
                     <table className="w-full text-sm min-w-[760px]">
-                        <thead className="text-[11px] font-black text-white/60 uppercase tracking-widest">
-                            <tr className="border-b border-white/10">
+                        <thead className="sticky top-0 z-10 bg-[#0f172a] shadow-[inset_0_-1px_0_rgba(255,255,255,0.1)] text-[11px] font-black text-white/60 uppercase tracking-widest">
+                            <tr>
                                 <th className="px-3 py-3 text-left">Date</th>
                                 <th className="px-3 py-3 text-left">ID</th>
                                 <th className="px-3 py-3 text-right">Close</th>
@@ -756,10 +756,10 @@ export function AlertsScreener() {
                             No alerts yet. Use "Check now", or the next check runs after 3:45 PM IST on a trading day.
                         </div>
                     ) : (
-                        <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0f172a]/50">
+                        <div className="overflow-auto max-h-[70vh] rounded-xl border border-white/10 bg-[#0f172a]/50">
                             <table className="w-full text-sm min-w-[860px]">
-                                <thead className="text-[11px] font-black text-white/60 uppercase tracking-widest">
-                                    <tr className="border-b border-white/10">
+                                <thead className="sticky top-0 z-10 bg-[#0f172a] shadow-[inset_0_-1px_0_rgba(255,255,255,0.1)] text-[11px] font-black text-white/60 uppercase tracking-widest">
+                                    <tr>
                                         <th className="px-3 py-3 text-left">Date &amp; Time (IST)</th>
                                         <th className="px-3 py-3 text-left">Stock</th>
                                         <th className="px-3 py-3 text-left">Near</th>

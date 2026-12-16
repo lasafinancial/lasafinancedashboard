@@ -70,10 +70,10 @@ export function IntradayBreakdownAlert() {
             ) : top.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-6">No breakdowns in the sheet right now.</p>
             ) : (
-                <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#0f172a]/50">
+                <div className="overflow-auto max-h-[70vh] rounded-xl border border-white/10 bg-[#0f172a]/50">
                     <table className="w-full text-sm min-w-[900px]">
-                        <thead className="text-[11px] font-black text-white/60 uppercase tracking-widest">
-                            <tr className="border-b border-white/10">
+                        <thead className="sticky top-0 z-10 bg-[#0f172a] shadow-[inset_0_-1px_0_rgba(255,255,255,0.1)] text-[11px] font-black text-white/60 uppercase tracking-widest">
+                            <tr>
                                 <th className="px-3 py-3 text-left">#</th>
                                 <th className="px-3 py-3 text-left">Stock</th>
                                 <th className="px-3 py-3 text-left">Time</th>
