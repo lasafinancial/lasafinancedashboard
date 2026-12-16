@@ -33,15 +33,21 @@ export function IntradayBreakdown() {
     });
 
     const q = search.trim().toUpperCase();
-    const groups = useMemo(
-        () =>
-            (data?.dates ?? []).map((d, i) => ({
-                ...d,
-                current: i === 0,
-                rows: (data?.rows ?? []).filter((r) => r.dateMs === d.dateMs && (!q || r.symbol.includes(q))),
-            })),
-        [data, q],
-    );
+    // Within each date, highest volume multiplier (Vol_Mult) first
+    const volIdx = (data?.headers ?? []).findIndex((h) => h.trim().toUpperCase() === "VOL_MULT");
+    const groups = useMemo(() => {
+        const vol = (r: Row) => {
+            const n = parseFloat((r.cells[volIdx] ?? "").replace(/[^0-9.-]/g, ""));
+            return Number.isFinite(n) ? n : -1;
+        };
+        return (data?.dates ?? []).map((d, i) => ({
+            ...d,
+            current: i === 0,
+            rows: (data?.rows ?? [])
+                .filter((r) => r.dateMs === d.dateMs && (!q || r.symbol.includes(q)))
+                .sort((x, y) => (volIdx < 0 ? 0 : vol(y) - vol(x))),
+        }));
+    }, [data, q, volIdx]);
     // Date is already in each group's heading
     const cols = (data?.headers ?? []).map((h, i) => ({ h, i })).filter((c) => c.i !== data?.dateIndex);
     const colSpan = cols.length + (data && data.symbolIndex < 0 ? 1 : 0);
@@ -56,7 +62,7 @@ export function IntradayBreakdown() {
                             Intraday Breakdown
                         </h1>
                         <p className="text-[15px] text-muted-foreground">
-                            Stocks breaking down during the session · current date on top, then the previous date · refreshed every 5 minutes in market hours
+                            Stocks breaking down during the session · current date on top, then the previous date · refreshed once a day after 9:35 AM IST
                         </p>
                     </div>
                     <div className="relative w-full sm:w-64">

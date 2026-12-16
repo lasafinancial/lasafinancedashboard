@@ -5,6 +5,7 @@ import { AlertSection } from "@/components/alerts/AlertSection";
 import { FnoRanking } from "@/components/alerts/FnoRanking";
 import { IntradayBreakdownAlert } from "@/components/alerts/IntradayBreakdownAlert";
 import { ChartHint, StockChartRow, useChartToggle } from "@/components/alerts/StockChartRow";
+import { NoMatch, useStockSearch } from "@/components/alerts/StockSearch";
 import { getApiUrl } from "@/config/api";
 import { useLiveData } from "@/hooks/useLiveData";
 import { EtfStrengthSection } from "@/pages/EtfScreener";
@@ -165,6 +166,8 @@ function Intraday925() {
         })
         .filter((r) => r.symbol && r.price > 0 && r.res > 0 && r.abovePct > INTRADAY_ABOVE_PCT)
         .sort((a, b) => b.abovePct - a.abovePct);
+    const search = useStockSearch();
+    const found = rows.filter((r) => search.match(r.symbol));
 
     return (
         <AlertSection id="intraday-925" title="Intraday · 9:25 AM" icon={Zap} badge={snap ? rows.length : undefined} summary={`More than ${INTRADAY_ABOVE_PCT}% above resistance at 9:25 AM · once a day`}>
@@ -176,6 +179,11 @@ function Intraday925() {
             ) : rows.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-6">No stocks were more than {INTRADAY_ABOVE_PCT}% above resistance at 9:25 AM.</p>
             ) : (
+                <>
+                    {search.box}
+                    {found.length === 0 ? (
+                        <NoMatch q={search.q} />
+                    ) : (
                 <div className="overflow-auto max-h-[70vh] rounded-xl border border-white/10 bg-[#0f172a]/50">
                     <table className="w-full text-sm min-w-[640px]">
                         <thead className="sticky top-0 z-10 bg-[#0f172a] shadow-[inset_0_-1px_0_rgba(255,255,255,0.1)] text-[11px] font-black text-white/60 uppercase tracking-widest">
@@ -188,7 +196,7 @@ function Intraday925() {
                             </tr>
                         </thead>
                         <tbody>
-                            {rows.map((r) => (
+                            {found.map((r) => (
                                 <Fragment key={r.symbol}>
                                 <tr onClick={() => chart.toggle(r.symbol)} className="group cursor-pointer border-b border-white/5 hover:bg-white/[0.03]">
                                     <td className="px-3 py-2.5 font-black text-white">
@@ -205,6 +213,8 @@ function Intraday925() {
                         </tbody>
                     </table>
                 </div>
+                    )}
+                </>
             )}
         </AlertSection>
     );
@@ -235,6 +245,8 @@ function FnoDoubledFromLow() {
         refetchOnWindowFocus: false,
     });
     const rows = data?.stocks ?? [];
+    const search = useStockSearch();
+    const found = rows.filter((r) => search.match(r.id));
 
     return (
         <AlertSection id="fno-2x" title="F&O · 2× from 52-Week Low" icon={Activity} badge={data ? rows.length : undefined} summary="F&O stocks up 100%+ from their 52-week low · once a day">
@@ -249,6 +261,11 @@ function FnoDoubledFromLow() {
             ) : rows.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-6">No F&amp;O stock is at 2× its 52-week low right now.</p>
             ) : (
+                <>
+                    {search.box}
+                    {found.length === 0 ? (
+                        <NoMatch q={search.q} />
+                    ) : (
                 <div className="overflow-auto max-h-[70vh] rounded-xl border border-white/10 bg-[#0f172a]/50">
                     <table className="w-full text-sm min-w-[700px]">
                         <thead className="sticky top-0 z-10 bg-[#0f172a] shadow-[inset_0_-1px_0_rgba(255,255,255,0.1)] text-[11px] font-black text-white/60 uppercase tracking-widest">
@@ -262,7 +279,7 @@ function FnoDoubledFromLow() {
                             </tr>
                         </thead>
                         <tbody>
-                            {rows.map((r) => (
+                            {found.map((r) => (
                                 <Fragment key={r.id}>
                                 <tr onClick={() => chart.toggle(r.id)} className="group cursor-pointer border-b border-white/5 hover:bg-white/[0.03]">
                                     <td className="px-3 py-2.5">
@@ -292,6 +309,8 @@ function FnoDoubledFromLow() {
                         </tbody>
                     </table>
                 </div>
+                    )}
+                </>
             )}
         </AlertSection>
     );
@@ -299,7 +318,7 @@ function FnoDoubledFromLow() {
 
 type OpenTrade = { id: string; date: string; buyPrice: number | null; currentPrice: number | null; targetPrice: number | null; gainPct: number | null };
 
-function OpenTradesTable({ title, trades }: { title: string; trades: OpenTrade[] }) {
+function OpenTradesTable({ title, trades, q }: { title: string; trades: OpenTrade[]; q: string }) {
     const chart = useChartToggle();
     const avg = trades.filter((t) => t.gainPct !== null);
     const avgPct = avg.length ? avg.reduce((a, t) => a + (t.gainPct as number), 0) / avg.length : null;
@@ -320,7 +339,7 @@ function OpenTradesTable({ title, trades }: { title: string; trades: OpenTrade[]
                 </span>
             </div>
             {trades.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-3">No open trades.</p>
+                q ? <NoMatch q={q} /> : <p className="text-sm text-muted-foreground py-3">No open trades.</p>
             ) : (
                 <div className="overflow-auto max-h-[70vh] rounded-xl border border-white/10 bg-[#0f172a]/50">
                     <table className="w-full text-sm min-w-[640px]">
@@ -387,6 +406,7 @@ function OpenTrades() {
     const shortTerm = toOpen(exitTargetScreener, "date");
     const positional = toOpen(weeklyRecommendation, "entryDate");
     const ready = !isLoading || shortTerm.length > 0 || positional.length > 0;
+    const search = useStockSearch();
 
     return (
         <AlertSection
@@ -400,8 +420,9 @@ function OpenTrades() {
                 <Loader2 className="w-6 h-6 text-primary animate-spin my-6" />
             ) : (
                 <>
-                    <OpenTradesTable title="Short Term Trades" trades={shortTerm} />
-                    <OpenTradesTable title="Positional Trades" trades={positional} />
+                    {search.box}
+                    <OpenTradesTable title="Short Term Trades" trades={shortTerm.filter((t) => search.match(t.id))} q={search.q} />
+                    <OpenTradesTable title="Positional Trades" trades={positional.filter((t) => search.match(t.id))} q={search.q} />
                 </>
             )}
         </AlertSection>
@@ -438,6 +459,15 @@ function PossibleTrades() {
         return [...all.filter((r) => r.near).sort((x, y) => closest(x) - closest(y)), ...all.filter((r) => !r.near)];
     }, [data]);
     const near = rows.filter((r) => r.near).length;
+    const search = useStockSearch();
+    const found = rows.filter((r) => search.match(r.symbol, r.cells[1]));
+    // Sheet columns to show (Entry Date and Entry Close hidden); Current goes right after the symbol
+    const HIDDEN = ["ENTRYDATE", "ENTRYCLOSE"];
+    const shown = (data?.columns ?? [])
+        .map((c, j) => ({ ...c, j }))
+        .filter((c) => !HIDDEN.includes(c.label.toUpperCase().replace(/[^A-Z]/g, "")));
+    const lead = shown.slice(0, 2);
+    const rest = shown.slice(2);
 
     return (
         <AlertSection
@@ -454,39 +484,62 @@ function PossibleTrades() {
             ) : rows.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-6">No trades in the last {data.days} days.</p>
             ) : (
+                <>
+                    {search.box}
+                    {found.length === 0 ? (
+                        <NoMatch q={search.q} />
+                    ) : (
                 <div className="overflow-auto max-h-[70vh] rounded-xl border border-white/10 bg-[#0f172a]/50">
-                    <table className="w-full text-sm min-w-[900px]">
+                    <table className="w-full text-sm min-w-[720px]">
                         <thead className="sticky top-0 z-10 bg-[#0f172a] shadow-[inset_0_-1px_0_rgba(255,255,255,0.1)] text-[11px] font-black text-white/60 uppercase tracking-widest">
                             <tr>
-                                {data.columns.map((c) => (
+                                {lead.map((c) => (
+                                    <th key={c.col} className="px-3 py-3 text-left whitespace-nowrap">
+                                        {c.label}
+                                    </th>
+                                ))}
+                                <th className="px-3 py-3 text-left whitespace-nowrap">Current</th>
+                                {rest.map((c) => (
                                     <th key={c.col} className="px-3 py-3 text-left whitespace-nowrap">
                                         {c.label}
                                     </th>
                                 ))}
                                 <th className="px-3 py-3 text-right whitespace-nowrap text-amber-300">EMA 9 (W)</th>
                                 <th className="px-3 py-3 text-right whitespace-nowrap text-amber-300">EMA 20 (W)</th>
-                                <th className="px-3 py-3 text-right whitespace-nowrap">Current</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {rows.map((r, i) => (
+                            {found.map((r, i) => (
                                 <Fragment key={`${r.symbol}-${i}`}>
                                 <tr
                                     onClick={() => chart.toggle(`${r.symbol}-${i}`)}
                                     className={`group cursor-pointer border-b border-white/5 ${r.near ? "bg-amber-500/15 hover:bg-amber-500/20" : "hover:bg-white/[0.03]"}`}
                                 >
-                                    {r.cells.map((v, j) => (
-                                        <td
-                                            key={j}
-                                            className={`px-3 py-2.5 whitespace-nowrap ${j === 1 ? "font-black text-white" : "text-white/80"}`}
-                                        >
-                                            {j === 1 ? (
-                                                <span className="inline-flex items-center gap-2">{v || "—"}<ChartHint open={chart.open === `${r.symbol}-${i}`} /></span>
-                                            ) : (
-                                                v || "—"
-                                            )}
-                                        </td>
-                                    ))}
+                                    {[...lead, null, ...rest].map((c) => {
+                                        if (!c)
+                                            return (
+                                                <td key="current" className="px-3 py-2.5 tabular-nums">
+                                                    {r.currentPrice ? (
+                                                        <>
+                                                            <span className="font-bold text-white">₹{fmt(r.currentPrice)}</span>
+                                                            <p className="text-[10px] text-muted-foreground">{r.priceSource === "live" ? "Live" : "EOD"}</p>
+                                                        </>
+                                                    ) : (
+                                                        <span className="text-white/30">—</span>
+                                                    )}
+                                                </td>
+                                            );
+                                        const v = r.cells[c.j];
+                                        return (
+                                            <td key={c.col} className={`px-3 py-2.5 whitespace-nowrap ${c.j === 1 ? "font-black text-white" : "text-white/80"}`}>
+                                                {c.j === 1 ? (
+                                                    <span className="inline-flex items-center gap-2">{v || "—"}<ChartHint open={chart.open === `${r.symbol}-${i}`} /></span>
+                                                ) : (
+                                                    v || "—"
+                                                )}
+                                            </td>
+                                        );
+                                    })}
                                     {([[r.ema9, r.d9, r.near9], [r.ema20, r.d20, r.near20]] as const).map(([ema, d, isNear], k) => (
                                         <td key={k} className="px-3 py-2.5 text-right tabular-nums">
                                             {ema === null ? (
@@ -499,23 +552,15 @@ function PossibleTrades() {
                                             )}
                                         </td>
                                     ))}
-                                    <td className="px-3 py-2.5 text-right tabular-nums">
-                                        {r.currentPrice ? (
-                                            <>
-                                                <span className="font-bold text-white">₹{fmt(r.currentPrice)}</span>
-                                                <p className="text-[10px] text-muted-foreground">{r.priceSource === "live" ? "Live" : "EOD"}</p>
-                                            </>
-                                        ) : (
-                                            <span className="text-white/30">—</span>
-                                        )}
-                                    </td>
                                 </tr>
-                                {chart.open === `${r.symbol}-${i}` && <StockChartRow symbol={r.symbol} colSpan={r.cells.length + 3} />}
+                                {chart.open === `${r.symbol}-${i}` && <StockChartRow symbol={r.symbol} colSpan={shown.length + 3} />}
                             </Fragment>
                             ))}
                         </tbody>
                     </table>
                 </div>
+                    )}
+                </>
             )}
         </AlertSection>
     );
@@ -552,6 +597,8 @@ function PossibleDailyTrades() {
     });
     const rows = data?.rows ?? [];
     const nearCount = rows.filter((r) => r.near).length;
+    const search = useStockSearch();
+    const found = rows.filter((r) => search.match(r.id));
     const nearPct = data?.nearEmaPct ?? 2;
 
     return (
@@ -569,6 +616,11 @@ function PossibleDailyTrades() {
             ) : rows.length === 0 ? (
                 <p className="text-sm text-muted-foreground py-6">No stocks in the last {data.days} days.</p>
             ) : (
+                <>
+                    {search.box}
+                    {found.length === 0 ? (
+                        <NoMatch q={search.q} />
+                    ) : (
                 <div className="overflow-auto max-h-[70vh] rounded-xl border border-white/10 bg-[#0f172a]/50">
                     <table className="w-full text-sm min-w-[760px]">
                         <thead className="sticky top-0 z-10 bg-[#0f172a] shadow-[inset_0_-1px_0_rgba(255,255,255,0.1)] text-[11px] font-black text-white/60 uppercase tracking-widest">
@@ -582,7 +634,7 @@ function PossibleDailyTrades() {
                             </tr>
                         </thead>
                         <tbody>
-                            {rows.map((r, i) => (
+                            {found.map((r, i) => (
                                 <Fragment key={`${r.id}-${r.date}-${i}`}>
                                 <tr
                                     onClick={() => chart.toggle(`${r.id}-${r.date}-${i}`)}
@@ -618,6 +670,8 @@ function PossibleDailyTrades() {
                         </tbody>
                     </table>
                 </div>
+                    )}
+                </>
             )}
         </AlertSection>
     );
@@ -696,6 +750,8 @@ export function AlertsScreener() {
     });
 
     const alerts = data?.alerts ?? [];
+    const search = useStockSearch();
+    const found = alerts.filter((a) => search.match(a.symbol, a.name));
     const chart = useChartToggle();
     const queryClient = useQueryClient();
     const [checking, setChecking] = useState(false);
@@ -756,6 +812,11 @@ export function AlertsScreener() {
                             No alerts yet. Use "Check now", or the next check runs after 3:45 PM IST on a trading day.
                         </div>
                     ) : (
+                        <>
+                            {search.box}
+                            {found.length === 0 ? (
+                                <NoMatch q={search.q} />
+                            ) : (
                         <div className="overflow-auto max-h-[70vh] rounded-xl border border-white/10 bg-[#0f172a]/50">
                             <table className="w-full text-sm min-w-[860px]">
                                 <thead className="sticky top-0 z-10 bg-[#0f172a] shadow-[inset_0_-1px_0_rgba(255,255,255,0.1)] text-[11px] font-black text-white/60 uppercase tracking-widest">
@@ -769,7 +830,7 @@ export function AlertsScreener() {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {alerts.map((a) => (
+                                    {found.map((a) => (
                                         <Fragment key={a.id}>
                                         <tr
                                             onClick={() => chart.toggle(a.id)}
@@ -812,6 +873,8 @@ export function AlertsScreener() {
                                 </tbody>
                             </table>
                         </div>
+                            )}
+                        </>
                     )}
                 </AlertSection>
 

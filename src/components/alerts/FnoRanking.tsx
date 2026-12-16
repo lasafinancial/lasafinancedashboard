@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ListOrdered, Loader2 } from "lucide-react";
 import { AlertSection } from "@/components/alerts/AlertSection";
 import { ChartHint, StockChartRow, useChartToggle } from "@/components/alerts/StockChartRow";
+import { NoMatch, useStockSearch } from "@/components/alerts/StockSearch";
 import { getApiUrl } from "@/config/api";
 
 type Ranked = {
@@ -50,7 +51,8 @@ export function FnoRanking() {
     const stocks = data?.stocks ?? [];
     const directions = [...new Set(stocks.map((s) => s.direction))];
     const direction = picked && directions.includes(picked) ? picked : directions[0];
-    const list = stocks.filter((s) => s.direction === direction);
+    const search = useStockSearch();
+    const list = stocks.filter((s) => s.direction === direction && search.match(s.symbol, s.sector));
     const rows = showAll ? list : list.slice(0, PREVIEW_ROWS);
 
     return (
@@ -69,6 +71,7 @@ export function FnoRanking() {
                 <p className="text-sm text-muted-foreground py-6">No ranked stocks in the sheet right now.</p>
             ) : (
                 <>
+                    {search.box}
                     <div className="flex flex-wrap gap-2 mb-3">
                         {directions.map((d) => (
                             <button
@@ -87,6 +90,9 @@ export function FnoRanking() {
                             </button>
                         ))}
                     </div>
+                    {list.length === 0 ? (
+                        <NoMatch q={search.q} />
+                    ) : (
                     <div className="overflow-auto max-h-[70vh] rounded-xl border border-white/10 bg-[#0f172a]/50">
                         <table className="w-full text-sm min-w-[1380px]">
                             <thead className="sticky top-0 z-10 bg-[#0f172a] shadow-[inset_0_-1px_0_rgba(255,255,255,0.1)] text-[11px] font-black text-white/60 uppercase tracking-widest">
@@ -142,6 +148,7 @@ export function FnoRanking() {
                             </tbody>
                         </table>
                     </div>
+                    )}
                     {list.length > PREVIEW_ROWS && (
                         <button type="button" onClick={() => setShowAll((s) => !s)} className="mt-3 text-xs font-bold text-primary hover:underline">
                             {showAll ? `Show top ${PREVIEW_ROWS}` : `Show all ${list.length}`}

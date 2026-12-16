@@ -1,7 +1,9 @@
 // Intraday Breakdown screener: rows from the EOD workbook's breakdown tab (found by its gid, so a
 // rename doesn't break it) for the latest two dates in the tab, newest date first. The tab's own
 // header row decides the columns, so a column added in the sheet shows up without a code change.
-// Re-read every 5 minutes during market hours, else every hour.
+// Read once a day, after 9:35 AM IST: the copy read then is kept until 9:35 the next day. If that
+// read doesn't have today's date yet on a weekday (sheet not written yet), it's read again every
+// 5 minutes until it does.
 import { google } from 'googleapis';
 import { getGoogleCredentialsHelper } from './credentialsHelper.js';
 import { parseDate } from './possible-trades.js';
@@ -11,7 +13,7 @@ const TAB_GID = 2099654803;
 const DATES_SHOWN = 2;
 
 let cached = null;
-let cachedAt = 0;
+let cachedUntil = 0;
 let inFlight = null;
 
 const str = (v) => (v ?? '').toString().trim();
@@ -90,11 +92,27 @@ export function parseBreakdown(values) {
   };
 }
 
-function marketHours() {
-  const ist = new Date(Date.now() + 5.5 * 3600 * 1000);
-  const day = ist.getUTCDay();
-  const mins = ist.getUTCHours() * 60 + ist.getUTCMinutes();
-  return day >= 1 && day <= 5 && mins >= 9 * 60 && mins <= 16 * 60;
+const IST_MS = 5.5 * 3600 * 1000;
+const REFRESH_AT_MIN = 9 * 60 + 35; // 9:35 AM IST
+const RETRY_MS = 5 * 60 * 1000;
+
+/** The latest 9:35 AM IST at or before `now` (ms) */
+export function lastRefreshSlot(now = Date.now()) {
+  const ist = new Date(now + IST_MS);
+  const midnightIst = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - IST_MS;
+  const today = midnightIst + REFRESH_AT_MIN * 60 * 1000;
+  return now >= today ? today : today - 86400000;
+}
+
+/** Until when a copy read at `readAt` is served. A weekday copy without that day's date is only kept 5 minutes. */
+export function freshUntil(data, readAt) {
+  const slot = lastRefreshSlot(readAt);
+  const next = slot + 86400000;
+  const ist = new Date(slot + IST_MS);
+  const weekday = ist.getUTCDay() >= 1 && ist.getUTCDay() <= 5;
+  const todayMs = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate());
+  const hasToday = (data?.dates ?? []).some((d) => d.dateMs === todayMs);
+  return weekday && !hasToday ? Math.min(next, readAt + RETRY_MS) : next;
 }
 
 async function build() {
@@ -111,27 +129,34 @@ async function build() {
 }
 
 export default async function handler(req, res) {
-  const maxAge = marketHours() ? 5 * 60 * 1000 : 60 * 60 * 1000;
-  res.setHeader('Cache-Control', `public, s-maxage=${maxAge / 1000}, stale-while-revalidate=60`);
-  if (cached && Date.now() - cachedAt < maxAge) return res.status(200).json(cached);
+  // The CDN keeps a copy only until this copy's refresh time, so 9:35 brings a new read
+  const send = (data, until) => {
+    res.setHeader('Cache-Control', `public, s-maxage=${Math.max(60, Math.floor((until - Date.now()) / 1000))}`);
+    return res.status(200).json(data);
+  };
+  if (cached && Date.now() < cachedUntil) return send(cached, cachedUntil);
   try {
     if (!inFlight) {
       inFlight = build()
         .then((data) => {
-          // An empty read means the tab is being rewritten: keep the last good copy
-          if (!data.rows.length && cached) return cached;
+          // An empty read means the tab is being rewritten: keep the last good copy, read again soon
+          if (!data.rows.length && cached) {
+            cachedUntil = Date.now() + RETRY_MS;
+            return cached;
+          }
           cached = data;
-          cachedAt = Date.now();
+          cachedUntil = freshUntil(data, Date.now());
           return data;
         })
         .finally(() => {
           inFlight = null;
         });
     }
-    return res.status(200).json(await inFlight);
+    const data = await inFlight;
+    return send(data, cachedUntil);
   } catch (e) {
     console.error('[intraday-breakdown] Failed:', e.message);
-    if (cached) return res.status(200).json(cached);
+    if (cached) return send(cached, Date.now() + 60 * 1000);
     return res.status(500).json({ error: 'Intraday breakdown unavailable', message: e.message });
   }
 }
