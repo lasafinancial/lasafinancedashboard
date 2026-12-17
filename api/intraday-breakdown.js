@@ -1,9 +1,9 @@
 // Intraday Breakdown screener: rows from the EOD workbook's breakdown tab (found by its gid, so a
 // rename doesn't break it) for the latest two dates in the tab, newest date first. The tab's own
 // header row decides the columns, so a column added in the sheet shows up without a code change.
-// Read once a day, after 9:35 AM IST: the copy read then is kept until 9:35 the next day. If that
-// read doesn't have today's date yet on a weekday (sheet not written yet), it's read again every
-// 5 minutes until it does.
+// Read every 5 minutes between 9:25 and 9:35 AM IST (at 9:25, 9:30 and 9:35); the copy read after
+// 9:35 is kept until 9:25 the next day. If that read doesn't have today's date yet on a weekday
+// (sheet not written yet), it's read again every 5 minutes until it does.
 import { google } from 'googleapis';
 import { getGoogleCredentialsHelper } from './credentialsHelper.js';
 import { parseDate } from './possible-trades.js';
@@ -93,26 +93,33 @@ export function parseBreakdown(values) {
 }
 
 const IST_MS = 5.5 * 3600 * 1000;
-const REFRESH_AT_MIN = 9 * 60 + 35; // 9:35 AM IST
+const DAY_MS = 86400000;
+const SLOTS_MIN = [9 * 60 + 25, 9 * 60 + 30, 9 * 60 + 35]; // 9:25, 9:30, 9:35 AM IST
 const RETRY_MS = 5 * 60 * 1000;
 
-/** The latest 9:35 AM IST at or before `now` (ms) */
-export function lastRefreshSlot(now = Date.now()) {
+/** IST midnight (as a UTC ms instant) of the IST day containing `now` */
+function istMidnight(now) {
   const ist = new Date(now + IST_MS);
-  const midnightIst = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - IST_MS;
-  const today = midnightIst + REFRESH_AT_MIN * 60 * 1000;
-  return now >= today ? today : today - 86400000;
+  return Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()) - IST_MS;
 }
 
-/** Until when a copy read at `readAt` is served. A weekday copy without that day's date is only kept 5 minutes. */
+/** The first read time (9:25, 9:30 or 9:35 AM IST) after `now` (ms) */
+export function nextRefreshSlot(now = Date.now()) {
+  const mid = istMidnight(now);
+  for (const m of SLOTS_MIN) if (mid + m * 60000 > now) return mid + m * 60000;
+  return mid + DAY_MS + SLOTS_MIN[0] * 60000;
+}
+
+/** Until when a copy read at `readAt` is served. After 9:35 on a weekday, a copy without that day's date is only kept 5 minutes. */
 export function freshUntil(data, readAt) {
-  const slot = lastRefreshSlot(readAt);
-  const next = slot + 86400000;
-  const ist = new Date(slot + IST_MS);
+  const next = nextRefreshSlot(readAt);
+  const mid = istMidnight(readAt);
+  const ist = new Date(mid + IST_MS);
   const weekday = ist.getUTCDay() >= 1 && ist.getUTCDay() <= 5;
+  const afterLastSlot = readAt >= mid + SLOTS_MIN[SLOTS_MIN.length - 1] * 60000;
   const todayMs = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate());
   const hasToday = (data?.dates ?? []).some((d) => d.dateMs === todayMs);
-  return weekday && !hasToday ? Math.min(next, readAt + RETRY_MS) : next;
+  return weekday && afterLastSlot && !hasToday ? Math.min(next, readAt + RETRY_MS) : next;
 }
 
 async function build() {
@@ -129,7 +136,7 @@ async function build() {
 }
 
 export default async function handler(req, res) {
-  // The CDN keeps a copy only until this copy's refresh time, so 9:35 brings a new read
+  // The CDN keeps a copy only until this copy's refresh time, so 9:25, 9:30 and 9:35 bring a new read
   const send = (data, until) => {
     res.setHeader('Cache-Control', `public, s-maxage=${Math.max(60, Math.floor((until - Date.now()) / 1000))}`);
     return res.status(200).json(data);

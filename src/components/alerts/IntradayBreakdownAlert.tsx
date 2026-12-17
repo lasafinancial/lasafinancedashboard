@@ -62,7 +62,7 @@ export function IntradayBreakdownAlert() {
             title="Intraday Breakdown"
             icon={TrendingDown}
             badge={current ? `${current.label} · top ${Math.min(TOP, today.length)} of ${today.length}` : undefined}
-            summary="Biggest falls vs the previous close on the current date, highest volume multiplier first · refreshed once a day after 9:35 AM IST"
+            summary="Biggest falls vs the previous close on the current date, highest volume multiplier first · refreshed every 5 min from 9:25 to 9:35 AM IST"
             actions={
                 <Link to="/screeners/intraday-breakdown" className="px-3 py-1.5 rounded-lg border border-white/10 bg-white/5 text-xs font-bold text-white/80 hover:bg-white/10 transition-colors">
                     View all

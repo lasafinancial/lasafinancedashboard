@@ -151,7 +151,7 @@ const INTRADAY_TIME = "09:25";
 const INTRADAY_ABOVE_PCT = 2;
 
 /** Stocks trading more than 2% above resistance at 9:25 AM, from the Breakout Board's snapshot of that
- *  time (the intraday sheet's latest session). Fixed once 9:25 has passed, so it changes once a day. */
+ *  time (the intraday sheet's latest session). Re-read every 5 minutes from 9:25 to 9:40 AM IST while the sheet fills in. */
 function Intraday925() {
     const chart = useChartToggle();
     const { playbackSnapshots } = useLiveData();
@@ -170,9 +170,9 @@ function Intraday925() {
     const found = rows.filter((r) => search.match(r.symbol));
 
     return (
-        <AlertSection id="intraday-925" title="Intraday Breakout 9:25 AM" icon={Zap} badge={snap ? rows.length : undefined} summary={`More than ${INTRADAY_ABOVE_PCT}% above resistance at 9:25 AM · once a day`}>
+        <AlertSection id="intraday-925" title="Intraday Breakout 9:25 AM" icon={Zap} badge={snap ? rows.length : undefined} summary={`More than ${INTRADAY_ABOVE_PCT}% above resistance at 9:25 AM · refreshed every 5 min from 9:25 to 9:35 AM IST`}>
             <p className="text-[13px] text-muted-foreground/60 mb-4">
-                Stocks trading more than {INTRADAY_ABOVE_PCT}% above resistance at 9:25 AM (Breakout Board, latest session). Checked once a day.
+                Stocks trading more than {INTRADAY_ABOVE_PCT}% above resistance at 9:25 AM (Breakout Board, latest session). Refreshed every 5 minutes from 9:25 to 9:35 AM IST.
             </p>
             {!snap ? (
                 <p className="text-sm text-muted-foreground py-6">The 9:25 AM scan isn't available yet. It appears after 9:25 AM on a trading day.</p>

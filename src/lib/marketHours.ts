@@ -41,6 +41,16 @@ export function getISTLogTime(): string {
 }
 
 /**
+ * 9:25-9:40 AM IST on a weekday: the 9:25 breakout and the breakdown sheets are read every 5 minutes.
+ */
+export function isOpeningWindow(): boolean {
+  const istDate = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+  const day = istDate.getDay();
+  const t = istDate.getHours() * 60 + istDate.getMinutes();
+  return day >= 1 && day <= 5 && t >= 9 * 60 + 25 && t < 9 * 60 + 40;
+}
+
+/**
  * Check if current time is within the EOD refresh window (22:30 - 23:30 IST on weekdays)
  * Used specifically for once-a-day OBV Accumulation Scan updates.
  */

@@ -62,6 +62,10 @@ const WEEKLY_CACHE_TTL = 60 * 60 * 1000; // 1 hour
 let cachedIntradayBatch = null;
 let lastIntradayFetchTime = 0;
 const INTRADAY_CACHE_TTL = 15 * 60 * 1000; // 15 min
+// Between 9:25 and 9:40 AM IST the intraday sheets (9:25 breakout scan) are read every 5 min
+const OPENING_WINDOW_START = 9 * 60 + 25;
+const OPENING_WINDOW_END = 9 * 60 + 40;
+const OPENING_WINDOW_TTL = 5 * 60 * 1000;
 
 // 7. Indices & News & Ticker ('Sheet1', 'DAILY_NEWS', 'TICKER', 'Summaries', 'DAILY_NIFTY_ANALYSIS'): 15 min during market hours
 let cachedIndicesBatch = null;
@@ -77,8 +81,11 @@ function getISTInfo() {
   const isWeekday = (day >= 1 && day <= 5);
   const isMarketOpenNow = isWeekday && (timeInMinutes >= 9 * 60 + 15 && timeInMinutes <= 15 * 60 + 30);
   const dateKey = `${istDate.getFullYear()}-${istDate.getMonth() + 1}-${istDate.getDate()}`;
+  // 9:25-9:40 AM IST on a weekday: the 9:25 breakout scan is being written, so read every 5 minutes
+  const isOpeningWindow = isWeekday && timeInMinutes >= OPENING_WINDOW_START && timeInMinutes < OPENING_WINDOW_END;
   return {
     day,
+    isOpeningWindow,
     timeInMinutes,
     isWeekday,
     isMarketOpenNow,
@@ -351,7 +358,7 @@ async function fetchData(isForced = false) {
   const shouldFetchWeekly = isForced || !cachedWeeklyRecommendation || (ist.isMarketOpenNow && (ist.nowMs - lastWeeklyFetchTime >= WEEKLY_CACHE_TTL));
 
   // 5. Intraday Screeners ('golden', 'DATA', 'intraday-breakout-scanner', 'intraday-summary', 'intraday-commentry', 'intraday reversal live test'): Target: 15 min during market hours (0 outside)
-  const shouldFetchIntraday = isForced || !cachedIntradayBatch || (ist.isMarketOpenNow && (ist.nowMs - lastIntradayFetchTime >= INTRADAY_CACHE_TTL));
+  const shouldFetchIntraday = isForced || !cachedIntradayBatch || (ist.isMarketOpenNow && (ist.nowMs - lastIntradayFetchTime >= (ist.isOpeningWindow ? OPENING_WINDOW_TTL : INTRADAY_CACHE_TTL)));
 
   // 6. Indices & News & Ticker ('Sheet1', 'DAILY_NEWS', 'TICKER', 'Summaries', 'DAILY_NIFTY_ANALYSIS'): Target: 15 min during market hours (0 outside)
   const shouldFetchIndices = isForced || !cachedIndicesBatch || (ist.isMarketOpenNow && (ist.nowMs - lastIndicesFetchTime >= INDICES_CACHE_TTL));
@@ -2692,6 +2699,9 @@ export default async function handler(req, res) {
   // Force bypasses edge cache; market hours gets 15 min; outside market hours gets 10 min
   if (forceRequested) {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  } else if (ist.isOpeningWindow) {
+    // 9:25-9:40: keep the CDN copy short so each 5-minute read reaches the browser
+    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=30');
   } else if (ist.isMarketOpenNow) {
     res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=300');
   } else {
@@ -2717,7 +2727,7 @@ export default async function handler(req, res) {
   }
 
   // Return from in-memory cache instantly (<1ms) if still fresh
-  if (!isForced && !needsPostCloseRefresh && !needsCurrentRetry && hasValidData && (now - lastFetchTime) < CACHE_DURATION) {
+  if (!isForced && !needsPostCloseRefresh && !needsCurrentRetry && hasValidData && (now - lastFetchTime) < (ist.isOpeningWindow ? OPENING_WINDOW_TTL : CACHE_DURATION)) {
     return res.status(200).json(shapeResponse(cachedData, part));
   }
 

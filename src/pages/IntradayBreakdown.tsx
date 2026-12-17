@@ -62,7 +62,7 @@ export function IntradayBreakdown() {
                             Intraday Breakdown
                         </h1>
                         <p className="text-[15px] text-muted-foreground">
-                            Stocks breaking down during the session · current date on top, then the previous date · refreshed once a day after 9:35 AM IST
+                            Stocks breaking down during the session · current date on top, then the previous date · refreshed every 5 min from 9:25 to 9:35 AM IST
                         </p>
                     </div>
                     <div className="relative w-full sm:w-64">

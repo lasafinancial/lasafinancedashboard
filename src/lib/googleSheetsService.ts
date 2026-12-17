@@ -290,13 +290,14 @@ const cacheReady: Promise<void> = (async () => {
 let lastEODFetchDate: string | null = null;
 const CACHE_DURATION = 15 * 60 * 1000; // 15 minutes during market hours
 const OFF_HOURS_CACHE_DURATION = 60 * 60 * 1000; // 1 hour outside market hours
+const OPENING_WINDOW_CACHE_DURATION = 5 * 60 * 1000; // 9:25-9:40 AM IST: the 9:25 breakout scan, every 5 min
 let refreshInterval: ReturnType<typeof setInterval> | null = null;
 
 const dataListeners: Set<(data: GoogleSheetsData) => void> = new Set();
 
 import { getApiUrl } from '@/config/api';
 import { idbGet, idbSet } from './idbCache';
-import { isMarketOpen, isEODWindow, getISTDateKey } from './marketHours';
+import { isMarketOpen, isEODWindow, getISTDateKey, isOpeningWindow } from './marketHours';
 
 export function subscribeToData(callback: (data: GoogleSheetsData) => void): () => void {
   dataListeners.add(callback);
@@ -377,8 +378,8 @@ async function doRefreshAllData(force: boolean): Promise<GoogleSheetsData | null
     }
   }
 
-  // During market hours, respect the 15-minute cache TTL
-  if (!skipCacheGuards && cachedData && (now - lastFetchTime) < CACHE_DURATION) {
+  // During market hours, respect the 15-minute cache TTL (5 minutes between 9:25 and 9:40 AM IST)
+  if (!skipCacheGuards && cachedData && (now - lastFetchTime) < (isOpeningWindow() ? OPENING_WINDOW_CACHE_DURATION : CACHE_DURATION)) {
     return cachedData;
   }
 
@@ -479,7 +480,8 @@ async function doRefreshAllData(force: boolean): Promise<GoogleSheetsData | null
   }
 }
 
-export function startAutoRefresh(intervalMs: number = 15 * 60 * 1000): void {
+// Ticks every 5 minutes; outside 9:25-9:40 AM IST the 15-minute cache guard keeps it to one fetch per 15 minutes
+export function startAutoRefresh(intervalMs: number = 5 * 60 * 1000): void {
   if (refreshInterval) {
     clearInterval(refreshInterval);
   }
