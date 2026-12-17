@@ -1,9 +1,9 @@
 // Alerts page: possible daily trades. Reads columns A (date), B (ID) and E (close) of a tab in the
 // indices workbook (found by its gid, written in daily blocks), keeping rows from the last DAYS days. The page adds daily
-// EMA 9 / EMA 20 from each stock's EOD daily closes. Read once per IST day.
+// EMA 9 / EMA 20 from each stock's EOD daily closes. Read every 15 minutes in market hours, else once per IST day.
 import { google } from 'googleapis';
 import { getGoogleCredentialsHelper } from './credentialsHelper.js';
-import { parseDate } from './possible-trades.js';
+import { parseDate, priceRefreshKey, priceCacheControl } from './possible-trades.js';
 import { getAccumulationData } from './accumulation-v2.js';
 
 const SHEET_ID = '1EHB65PXFold-zCt-QkMzI_nfbZTuy4hEeS9G1naXhZQ';
@@ -18,7 +18,6 @@ let cached = null;
 let cachedDayKey = null;
 let inFlight = null;
 
-const istDayKey = (ms) => new Date(ms + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
 const str = (v) => (v ?? '').toString().trim();
 const num = (v) => {
   const n = parseFloat(str(v).replace(/[^0-9.-]/g, ''));
@@ -105,14 +104,14 @@ async function build() {
 
 export default async function handler(req, res) {
   const now = Date.now();
-  res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=600');
-  if (cached && cachedDayKey === istDayKey(now)) return res.status(200).json(cached);
+  res.setHeader('Cache-Control', priceCacheControl(now));
+  if (cached && cachedDayKey === priceRefreshKey(now)) return res.status(200).json(cached);
   try {
     if (!inFlight) {
       inFlight = build()
         .then((data) => {
           cached = data;
-          cachedDayKey = istDayKey(Date.now());
+          cachedDayKey = priceRefreshKey(Date.now());
           return data;
         })
         .finally(() => {

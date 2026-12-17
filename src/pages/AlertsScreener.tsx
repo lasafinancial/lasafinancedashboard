@@ -231,7 +231,7 @@ type FnoDoubled = {
     fromHighPct: number | null;
 };
 
-/** F&O stocks at 2x or more of their 52-week low (/api/fno-doubled, read once a day) */
+/** F&O stocks at 2x or more of their 52-week low (/api/fno-doubled, price re-read every 15 min in market hours) */
 function FnoDoubledFromLow() {
     const chart = useChartToggle();
     const { data, isLoading, isError } = useQuery<{ minMultiple: number; fnoCount: number; stocks: FnoDoubled[]; checkedAt: string }>({
@@ -241,7 +241,8 @@ function FnoDoubledFromLow() {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             return res.json();
         },
-        staleTime: 60 * 60 * 1000,
+        staleTime: 15 * 60 * 1000,
+        refetchInterval: 15 * 60 * 1000,
         refetchOnWindowFocus: false,
     });
     const rows = data?.stocks ?? [];
@@ -249,10 +250,10 @@ function FnoDoubledFromLow() {
     const found = rows.filter((r) => search.match(r.id));
 
     return (
-        <AlertSection id="fno-2x" title="F&O · 2× from 52-Week Low" icon={Activity} badge={data ? rows.length : undefined} summary="F&O stocks up 100%+ from their 52-week low · once a day">
+        <AlertSection id="fno-2x" title="F&O · 2× from 52-Week Low" icon={Activity} badge={data ? rows.length : undefined} summary="F&O stocks up 100%+ from their 52-week low · price every 15 min in market hours">
             <p className="text-[13px] text-muted-foreground/60 mb-4">
                 F&amp;O stocks trading at {data?.minMultiple ?? 2}× or more of their 52-week low (up 100%+ from the low).
-                {data ? ` ${rows.length} of ${data.fnoCount} F&O stocks · checked ${when(data.checkedAt)}` : ""} · Updated once a day.
+                {data ? ` ${rows.length} of ${data.fnoCount} F&O stocks · checked ${when(data.checkedAt)}` : ""} · Price refreshed every 15 minutes in market hours.
             </p>
             {isLoading ? (
                 <Loader2 className="w-6 h-6 text-primary animate-spin my-6" />
@@ -449,7 +450,8 @@ function PossibleTrades() {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             return res.json();
         },
-        staleTime: 60 * 60 * 1000,
+        staleTime: 15 * 60 * 1000,
+        refetchInterval: 15 * 60 * 1000,
         refetchOnWindowFocus: false,
     });
     // Rows near a weekly EMA first (closest first), then the rest in the server's newest-first order
@@ -475,7 +477,7 @@ function PossibleTrades() {
             title="Possible Positional Trades"
             icon={Crosshair}
             badge={data ? `${rows.length}${near ? ` · ${near} near EMA` : ""}` : undefined}
-            summary={data ? `${data.tab} · last ${data.days} days · green when within ${data.nearEmaPct}% of the latest weekly EMA 9 / EMA 20 · once a day` : "Backtest trades · last 30 days · once a day"}
+            summary={data ? `${data.tab} · last ${data.days} days · green when within ${data.nearEmaPct}% of the latest weekly EMA 9 / EMA 20 · price every 15 min in market hours` : "Backtest trades · last 30 days · price every 15 min in market hours"}
         >
             {isLoading ? (
                 <Loader2 className="w-6 h-6 text-primary animate-spin my-6" />
@@ -592,7 +594,8 @@ function PossibleDailyTrades() {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             return res.json();
         },
-        staleTime: 60 * 60 * 1000,
+        staleTime: 15 * 60 * 1000,
+        refetchInterval: 15 * 60 * 1000,
         refetchOnWindowFocus: false,
     });
     const rows = data?.rows ?? [];
@@ -607,7 +610,7 @@ function PossibleDailyTrades() {
             title="Possible Daily Trades"
             icon={CalendarDays}
             badge={data ? `${rows.length}${nearCount ? ` · ${nearCount} near EMA` : ""}` : undefined}
-            summary={`${data?.tab ? `${data.tab} · ` : ""}last ${data?.days ?? 15} days · green when within ${nearPct}% of daily EMA 9 / EMA 20 · once a day`}
+            summary={`${data?.tab ? `${data.tab} · ` : ""}last ${data?.days ?? 15} days · green when within ${nearPct}% of daily EMA 9 / EMA 20 · price every 15 min in market hours`}
         >
             {isLoading ? (
                 <Loader2 className="w-6 h-6 text-primary animate-spin my-6" />

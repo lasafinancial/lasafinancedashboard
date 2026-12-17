@@ -24,7 +24,6 @@ let cached = null;
 let cachedDayKey = null;
 let inFlight = null;
 
-const istDayKey = (ms) => new Date(ms + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
 const str = (v) => (v ?? '').toString().trim();
 const num = (v) => {
   const n = parseFloat(str(v).replace(/[^0-9.-]/g, ''));
@@ -174,17 +173,50 @@ async function build() {
   };
 }
 
+// Live price refresh for the Alerts sections that show a 'current' tab price (this file,
+// fno-doubled, possible-daily-trades): during market hours (weekdays 9:15 AM - 3:30 PM IST) the
+// copy is rebuilt at every 15-minute mark; outside market hours it's kept for the IST day. The
+// first read after the close (a new key) picks up the closing price.
+const PRICE_IST_MS = 5.5 * 60 * 60 * 1000;
+const PRICE_SLOT_MIN = 15;
+const MARKET_OPEN_MIN = 9 * 60 + 15;
+const MARKET_CLOSE_MIN = 15 * 60 + 30;
+
+function istParts(now) {
+  const ist = new Date(now + PRICE_IST_MS);
+  const day = ist.getUTCDay();
+  const minutes = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+  return { dayKey: ist.toISOString().slice(0, 10), minutes, open: day >= 1 && day <= 5 && minutes >= MARKET_OPEN_MIN && minutes < MARKET_CLOSE_MIN };
+}
+
+/** Cache key: the IST day, plus the 15-minute slot during market hours (else 'pre' / 'post') */
+export function priceRefreshKey(now = Date.now()) {
+  const p = istParts(now);
+  if (p.open) return `${p.dayKey} ${Math.floor((p.minutes - MARKET_OPEN_MIN) / PRICE_SLOT_MIN)}`;
+  // Before the open and after the close get their own keys, so a pre-open copy isn't kept past the close
+  return `${p.dayKey} ${p.minutes < MARKET_OPEN_MIN ? 'pre' : 'post'}`;
+}
+
+/** Cache-Control for a copy served now: until the next 15-minute mark in market hours, else an hour */
+export function priceCacheControl(now = Date.now()) {
+  const p = istParts(now);
+  if (!p.open) return 'public, s-maxage=3600, stale-while-revalidate=600';
+  const nextSlotMin = MARKET_OPEN_MIN + (Math.floor((p.minutes - MARKET_OPEN_MIN) / PRICE_SLOT_MIN) + 1) * PRICE_SLOT_MIN;
+  const msToNext = nextSlotMin * 60000 - (((now + PRICE_IST_MS) % 86400000));
+  return `public, s-maxage=${Math.max(60, Math.floor(msToNext / 1000))}`;
+}
+
 export default async function handler(req, res) {
   const now = Date.now();
-  res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=600');
-  if (cached && cachedDayKey === istDayKey(now)) return res.status(200).json(cached);
+  res.setHeader('Cache-Control', priceCacheControl(now));
+  if (cached && cachedDayKey === priceRefreshKey(now)) return res.status(200).json(cached);
   try {
     if (!inFlight) {
       inFlight = build()
         .then((data) => {
           cached = data;
-          // Without the weekly EMAs, don't keep this copy for the day
-          cachedDayKey = data.complete ? istDayKey(Date.now()) : null;
+          // Without the weekly EMAs, don't keep this copy
+          cachedDayKey = data.complete ? priceRefreshKey(Date.now()) : null;
           return data;
         })
         .finally(() => {
