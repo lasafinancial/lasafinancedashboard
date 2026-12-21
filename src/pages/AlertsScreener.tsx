@@ -395,14 +395,20 @@ function OpenTrades() {
     const toOpen = (list: any[] | undefined, dateKey: "date" | "entryDate"): OpenTrade[] =>
         (list || [])
             .filter((x) => String(x.status || "").trim().toUpperCase() === "OPEN")
-            .map((x) => ({
+            .map((x) => {
+                const buyPrice = num(x.buyPrice);
+                const currentPrice = num(x.currentPrice);
+                return {
                 id: String(x.id || ""),
                 date: String(x[dateKey] || x.date || ""),
-                buyPrice: num(x.buyPrice),
-                currentPrice: num(x.currentPrice),
+                buyPrice,
+                currentPrice,
                 targetPrice: num(x.targetPrice),
-                gainPct: num(x.profit),
-            }))
+                // (Current Price - Buy) / Buy, so it matches the two columns shown; the sheet's profit
+                // column (often blank) only when a price is missing
+                gainPct: buyPrice && currentPrice ? ((currentPrice - buyPrice) / buyPrice) * 100 : num(x.profit),
+                };
+            })
             .sort((a, b) => (b.gainPct ?? -Infinity) - (a.gainPct ?? -Infinity));
     const shortTerm = toOpen(exitTargetScreener, "date");
     const positional = toOpen(weeklyRecommendation, "entryDate");

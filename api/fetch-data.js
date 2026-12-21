@@ -19,7 +19,7 @@ const FEATURE_FLAGS = {
 let cachedAllstocksRes = null;
 let lastAllstocksDateKey = null;
 
-// 2. Near Resistance, Support Reversal, Reaction Zone ('current' tab & 'lasa-master'): 1 hour during market hours (0 outside)
+// 2. Near Resistance, Support Reversal, Reaction Zone, Top Gainers/Losers ('current' tab & 'lasa-master'): 15 min from 9:15 AM to 3:45 PM IST (0 outside)
 let cachedCurrentRes = null;
 let cachedLasaMasterRes = null;
 let lastCurrentFetchTime = 0;
@@ -40,7 +40,8 @@ function currentPricedShare(rows) {
   }
   return withId ? priced / withId : 0;
 }
-const CURRENT_CACHE_TTL = 60 * 60 * 1000; // 1 hour
+const CURRENT_CACHE_TTL = 15 * 60 * 1000; // 15 min
+const PRICE_WINDOW_END = 15 * 60 + 45; // 'current' prices are re-read until 3:45 PM IST
 
 // 3. 52-Week High & Low: Once a day (10:00 AM IST only)
 let cachedWeek52High = null;
@@ -83,9 +84,12 @@ function getISTInfo() {
   const dateKey = `${istDate.getFullYear()}-${istDate.getMonth() + 1}-${istDate.getDate()}`;
   // 9:25-9:40 AM IST on a weekday: the 9:25 breakout scan is being written, so read every 5 minutes
   const isOpeningWindow = isWeekday && timeInMinutes >= OPENING_WINDOW_START && timeInMinutes < OPENING_WINDOW_END;
+  // 9:15 AM - 3:45 PM IST on a weekday: 'current' tab prices (Top Gainers/Losers etc.) every 15 min
+  const isPriceWindow = isWeekday && timeInMinutes >= 9 * 60 + 15 && timeInMinutes <= PRICE_WINDOW_END;
   return {
     day,
     isOpeningWindow,
+    isPriceWindow,
     timeInMinutes,
     isWeekday,
     isMarketOpenNow,
@@ -348,7 +352,7 @@ async function fetchData(isForced = false) {
 
   // 2. Near Resistance, Support Reversal, Reaction Zone ('current' tab & 'lasa-master'): Target: 1 hour during market hours (0 outside)
   const shouldFetchCurrent = isForced || !cachedCurrentRes
-    || (ist.isMarketOpenNow && (ist.nowMs - lastCurrentFetchTime >= CURRENT_CACHE_TTL))
+    || (ist.isPriceWindow && (ist.nowMs - lastCurrentFetchTime >= CURRENT_CACHE_TTL))
     || (currentNeedsRetry && (ist.nowMs - lastCurrentAttemptTime >= CURRENT_INCOMPLETE_RETRY));
 
   // 3. Short-Term Cash (Exit & Target / RECOMMENDATION): Target: 1 hour during market hours (0 outside)
@@ -363,7 +367,7 @@ async function fetchData(isForced = false) {
   // 6. Indices & News & Ticker ('Sheet1', 'DAILY_NEWS', 'TICKER', 'Summaries', 'DAILY_NIFTY_ANALYSIS'): Target: 15 min during market hours (0 outside)
   const shouldFetchIndices = isForced || !cachedIndicesBatch || (ist.isMarketOpenNow && (ist.nowMs - lastIndicesFetchTime >= INDICES_CACHE_TTL));
 
-  console.log(`[SCHEDULE] Fetch Deciders -> Allstocks(EOD): ${shouldFetchAllstocks}, Current(1h): ${shouldFetchCurrent}, ExitTarget(1h): ${shouldFetchExitTarget}, Weekly(1h): ${shouldFetchWeekly}, Intraday(15m): ${shouldFetchIntraday}, Indices(15m): ${shouldFetchIndices}`);
+  console.log(`[SCHEDULE] Fetch Deciders -> Allstocks(EOD): ${shouldFetchAllstocks}, Current(15m): ${shouldFetchCurrent}, ExitTarget(1h): ${shouldFetchExitTarget}, Weekly(1h): ${shouldFetchWeekly}, Intraday(15m): ${shouldFetchIntraday}, Indices(15m): ${shouldFetchIndices}`);
 
   // Define Batched Ranges for INDICES_SHEET_ID (all 7 ranges batched in 1 request)
   const indicesRanges = [
@@ -2702,8 +2706,9 @@ export default async function handler(req, res) {
   } else if (ist.isOpeningWindow) {
     // 9:25-9:40: keep the CDN copy short so each 5-minute read reaches the browser
     res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=30');
-  } else if (ist.isMarketOpenNow) {
-    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=300');
+  } else if (ist.isMarketOpenNow || ist.isPriceWindow) {
+    // Short stale window so a 15-minute price read reaches the browser promptly
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=60');
   } else {
     res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=600');
   }
@@ -2722,7 +2727,7 @@ export default async function handler(req, res) {
 
   // Outside market hours, if we already have valid cachedData and it's not forced or the 22:30 window, return immediately
   const isAfter2230 = ist.timeInMinutes >= (22 * 60 + 30);
-  if (!isForced && !needsPostCloseRefresh && !needsCurrentRetry && hasValidData && !ist.isMarketOpenNow && !(isAfter2230 && lastAllstocksDateKey !== ist.dateKey)) {
+  if (!isForced && !needsPostCloseRefresh && !needsCurrentRetry && hasValidData && !ist.isMarketOpenNow && !ist.isPriceWindow && !(isAfter2230 && lastAllstocksDateKey !== ist.dateKey)) {
     return res.status(200).json(shapeResponse(cachedData, part));
   }
 

@@ -41,6 +41,16 @@ export function getISTLogTime(): string {
 }
 
 /**
+ * 9:15 AM - 3:45 PM IST on a weekday: live prices (Top Gainers/Losers etc.) are refreshed every 15 minutes.
+ */
+export function isPriceWindow(): boolean {
+  const istDate = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+  const day = istDate.getDay();
+  const t = istDate.getHours() * 60 + istDate.getMinutes();
+  return day >= 1 && day <= 5 && t >= 9 * 60 + 15 && t <= 15 * 60 + 45;
+}
+
+/**
  * 9:25-9:40 AM IST on a weekday: the 9:25 breakout and the breakdown sheets are read every 5 minutes.
  */
 export function isOpeningWindow(): boolean {

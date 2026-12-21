@@ -297,7 +297,7 @@ const dataListeners: Set<(data: GoogleSheetsData) => void> = new Set();
 
 import { getApiUrl } from '@/config/api';
 import { idbGet, idbSet } from './idbCache';
-import { isMarketOpen, isEODWindow, getISTDateKey, isOpeningWindow } from './marketHours';
+import { isEODWindow, getISTDateKey, isOpeningWindow, isPriceWindow } from './marketHours';
 
 export function subscribeToData(callback: (data: GoogleSheetsData) => void): () => void {
   dataListeners.add(callback);
@@ -349,7 +349,8 @@ export function refreshAllData(force: boolean = false): Promise<GoogleSheetsData
 async function doRefreshAllData(force: boolean): Promise<GoogleSheetsData | null> {
   await cacheReady;
   const now = Date.now();
-  const marketOpen = isMarketOpen();
+  // 9:15 AM - 3:45 PM IST: refresh every 15 minutes
+  const marketOpen = isPriceWindow();
   const eodWindow = isEODWindow();
   const todayKey = getISTDateKey();
 
@@ -490,7 +491,7 @@ export function startAutoRefresh(intervalMs: number = 5 * 60 * 1000): void {
 
   refreshInterval = setInterval(() => {
     // Zero polling outside market hours unless inside the 22:30 EOD window
-    if (!isMarketOpen() && !isEODWindow()) {
+    if (!isPriceWindow() && !isEODWindow()) {
       return;
     }
     refreshAllData();
