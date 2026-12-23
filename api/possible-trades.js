@@ -83,6 +83,23 @@ export async function readWeeklyEmas(sheets) {
   }
 }
 
+/** Latest price per symbol from the EOD workbook's 'current' tab; empty if the read fails */
+export function readLivePrices(sheets) {
+  return sheets.spreadsheets.values
+    .batchGet({ spreadsheetId: EOD_SHEET_ID, ranges: ["'current'!C2:C", "'current'!E2:E"] })
+    .then((res) => {
+      const [ids = [], px = []] = res.data.valueRanges.map((v) => v.values || []);
+      const out = {};
+      ids.forEach((row, i) => {
+        const id = str(row?.[0]).toUpperCase();
+        const p = num(px[i]?.[0]);
+        if (id && p) out[id] = p;
+      });
+      return out;
+    })
+    .catch(() => ({}));
+}
+
 async function build() {
   const auth = new google.auth.GoogleAuth({
     credentials: getGoogleCredentialsHelper(),
@@ -113,19 +130,7 @@ async function build() {
 
   // Current price: live 'current' tab price, else the latest EOD close (allstocks)
   const [live, scan, weekly] = await Promise.all([
-    sheets.spreadsheets.values
-      .batchGet({ spreadsheetId: EOD_SHEET_ID, ranges: ["'current'!C2:C", "'current'!E2:E"] })
-      .then((res) => {
-        const [ids = [], px = []] = res.data.valueRanges.map((v) => v.values || []);
-        const out = {};
-        ids.forEach((row, i) => {
-          const id = str(row?.[0]).toUpperCase();
-          const p = num(px[i]?.[0]);
-          if (id && p) out[id] = p;
-        });
-        return out;
-      })
-      .catch(() => ({})),
+    readLivePrices(sheets),
     getAccumulationData().catch(() => ({})),
     readWeeklyEmas(sheets),
   ]);

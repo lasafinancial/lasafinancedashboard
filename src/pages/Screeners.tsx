@@ -25,6 +25,17 @@ const screenerOptions = [
         isPaid: isPaidScreener("/screeners/alerts")
     },
     {
+        path: "/screeners/weekly-screener",
+        label: "Weekly Screener",
+        description: "The latest week's stocks from the weekly backtest sheet, with the latest available price.",
+        icon: Calendar,
+        color: "text-indigo-400",
+        bgColor: "bg-indigo-400/10",
+        borderColor: "group-hover:border-indigo-400/50",
+        gradient: "from-indigo-400/20 to-transparent",
+        isPaid: isPaidScreener("/screeners/weekly-screener")
+    },
+    {
         path: "/screeners/recommendations",
         label: "Short Term Trades",
         description: "Holding 1–4 Weeks. Short term swing trades tracking buy prices, targets, stoploss, and exit signals.",

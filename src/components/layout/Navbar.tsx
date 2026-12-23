@@ -219,6 +219,18 @@ const Navbar = ({ selectedCountry, onCountryChange }: NavbarProps) => {
                       </Link>
                       {isAdmin && (
                       <Link
+                        to="/screeners/weekly-screener"
+                        onClick={() => setIsScreenersOpen(false)}
+                        className="block px-3 py-2.5 rounded-lg hover:bg-primary/10 transition-colors group/item mt-1 text-left"
+                      >
+                        <div className="flex flex-col">
+                          <span className="text-sm font-semibold flex items-center gap-2 whitespace-nowrap">Weekly Screener <ScreenerTierBadge path="/screeners/weekly-screener" /></span>
+                          <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Latest Week</span>
+                        </div>
+                      </Link>
+                      )}
+                      {isAdmin && (
+                      <Link
                         to="/screeners/breakout-v1"
                         onClick={() => setIsScreenersOpen(false)}
                         className="block px-3 py-2.5 rounded-lg hover:bg-primary/10 transition-colors group/item mt-1 text-left"
@@ -642,6 +654,7 @@ const Navbar = ({ selectedCountry, onCountryChange }: NavbarProps) => {
                               {isAdmin && <Link to="/screeners/alerts" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Alerts</Link>}
                               <Link to="/screeners/recommendations" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Short Term Trades</Link>
                               <Link to="/screeners/weekly-recommendations" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Positional Trades</Link>
+                              {isAdmin && <Link to="/screeners/weekly-screener" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Weekly Screener</Link>}
                               {isAdmin && <Link to="/screeners/breakout-v1" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">Breakout Board v1</Link>}
                               {FEATURE_FLAGS.ENABLE_NEW_BREAKOUTS_SCREENER && (
                                 <Link to="/screeners/new-breakouts" onClick={() => setIsMobileMenuOpen(false)} className="block px-4 py-2 text-sm text-muted-foreground hover:text-primary transition-colors">New Breakouts</Link>

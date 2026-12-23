@@ -166,7 +166,7 @@ const colLetter = (i) => {
 
 /** Latest EOD close per symbol from 'allstocks'. Reads the header row, then only the symbol,
  *  close and date columns. Returns {} if anything fails; the tiles then show no current price. */
-async function readEodCloses(sheets) {
+export async function readEodCloses(sheets) {
   try {
     let tab = 'allstocks';
     let header;
