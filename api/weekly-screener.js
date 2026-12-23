@@ -11,6 +11,8 @@ const SHEET_ID = '1ZOBJbUIzlzacQXYZX8h9-Rhm_GSJIWIGbYXDFb37SgY';
 const TAB_GID = 426713145;
 const COLUMNS = ['B', 'C', 'E', 'F', 'G', 'H', 'J', 'V'];
 const PRICE_COLUMN = 'H';
+const BASE_LOW_COLUMN = 'J';
+const NEAR_BASE_PCT = 2; // rows whose current price is this close to the base low, above or below, are flagged
 const SORT_COLUMN = 'V';
 const LAST_COLUMN = 'V';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -82,6 +84,7 @@ export function parseWeekly(shown, raw, now = Date.now()) {
     symbol: cleanSymbol(r.cells[symbolIdx]),
     scanClose: toNum(r.raw[colIdx(PRICE_COLUMN)]) || null,
     scanDate: isoDay(r.dateMs),
+    baseLow: toNum(r.raw[colIdx(BASE_LOW_COLUMN)]) || null,
     cells: COLUMNS.map((c) => str(r.cells[colIdx(c)])),
     sortValue: !str(r.raw[sortIdx]) ? null : numeric ? toNum(r.raw[sortIdx]) : str(r.cells[sortIdx]).toUpperCase(),
   }));
@@ -97,6 +100,9 @@ export function parseWeekly(shown, raw, now = Date.now()) {
     rows,
   };
 }
+
+/** Current price within NEAR_BASE_PCT of the base low. A scan close is not a current price, so never near. */
+export const isNearBase = (price, baseLow) => !!price && !!baseLow && Math.abs(price - baseLow) / baseLow <= NEAR_BASE_PCT / 100;
 
 async function build() {
   const auth = new google.auth.GoogleAuth({
@@ -127,11 +133,12 @@ async function build() {
     sortColumn: SORT_COLUMN,
     // Without the 'current' tab's prices, or with an empty tab (mid-rewrite), read again soon
     complete: rows.length > 0 && Object.keys(live).length > 0,
-    rows: rows.map(({ scanClose, scanDate, ...r }) => {
-      if (live[r.symbol]) return { ...r, currentPrice: live[r.symbol], priceSource: 'live', priceDate: null };
+    nearBasePct: NEAR_BASE_PCT,
+    rows: rows.map(({ scanClose, scanDate, baseLow, ...r }) => {
+      if (live[r.symbol]) return { ...r, currentPrice: live[r.symbol], priceSource: 'live', priceDate: null, nearBase: isNearBase(live[r.symbol], baseLow) };
       const close = eod[r.symbol];
-      if (close) return { ...r, currentPrice: close.close, priceSource: 'eod', priceDate: close.date };
-      return { ...r, currentPrice: scanClose, priceSource: scanClose ? 'scan' : null, priceDate: scanClose ? scanDate : null };
+      if (close) return { ...r, currentPrice: close.close, priceSource: 'eod', priceDate: close.date, nearBase: isNearBase(close.close, baseLow) };
+      return { ...r, currentPrice: scanClose, priceSource: scanClose ? 'scan' : null, priceDate: scanClose ? scanDate : null, nearBase: false };
     }),
     checkedAt: new Date().toISOString(),
   };

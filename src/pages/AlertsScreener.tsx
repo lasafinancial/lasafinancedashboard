@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, AlertCircle, BellRing, Briefcase, CalendarDays, Coins, Crosshair, Layers, Loader2, RefreshCw, TrendingUp, Zap } from "lucide-react";
 import { AlertSection } from "@/components/alerts/AlertSection";
 import { FnoRanking } from "@/components/alerts/FnoRanking";
+import { WeeklyScreenerSection } from "@/pages/WeeklyScreener";
 import { IntradayBreakdownAlert } from "@/components/alerts/IntradayBreakdownAlert";
 import { ChartHint, StockChartRow, useChartToggle } from "@/components/alerts/StockChartRow";
 import { NoMatch, useStockSearch } from "@/components/alerts/StockSearch";
@@ -687,6 +688,7 @@ function PossibleDailyTrades() {
 const SECTION_LINKS = [
     { id: "fno-ema", label: "F&O near EMA" },
     { id: "fno-ranking", label: "F&O Ranking" },
+    { id: "weekly-screener", label: "Weekly Screener" },
     { id: "nifty", label: "NIFTY" },
     { id: "gold-silver", label: "Gold / Silver" },
     { id: "etf-strength", label: "ETF Strength" },
@@ -886,6 +888,7 @@ export function AlertsScreener() {
                 </AlertSection>
 
                 <FnoRanking />
+                <WeeklyScreenerSection />
                 <NiftySignal />
                 <GoldSilverSignal />
                 <EtfStrengthSection />
