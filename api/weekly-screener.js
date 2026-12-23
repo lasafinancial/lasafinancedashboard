@@ -144,10 +144,28 @@ async function build() {
   };
 }
 
+// On top of the shared price refresh, the sheets are read again at 9, 10 and 11 PM IST every day, so
+// an evening scan shows up the same night.
+const EVENING_HOURS = [21, 22, 23];
+const HOUR_MS = 60 * 60 * 1000;
+const istMs = (now) => now + 5.5 * HOUR_MS;
+const istHour = (now) => new Date(istMs(now)).getUTCHours();
+
+export function refreshKey(now = Date.now()) {
+  const h = istHour(now);
+  return EVENING_HOURS.includes(h) ? `${priceRefreshKey(now)} ${h}h` : priceRefreshKey(now);
+}
+
+/** As the shared one, but a copy served in the hour before an evening read expires at that read */
+export function cacheControl(now = Date.now()) {
+  if (!EVENING_HOURS.includes(istHour(now) + 1)) return priceCacheControl(now);
+  return `public, s-maxage=${Math.max(60, Math.floor((HOUR_MS - (istMs(now) % HOUR_MS)) / 1000))}`;
+}
+
 export default async function handler(req, res) {
   const now = Date.now();
-  res.setHeader('Cache-Control', priceCacheControl(now));
-  if (cached && cachedKey === priceRefreshKey(now)) return res.status(200).json(cached);
+  res.setHeader('Cache-Control', cacheControl(now));
+  if (cached && cachedKey === refreshKey(now)) return res.status(200).json(cached);
   try {
     if (!inFlight) {
       inFlight = build()
@@ -155,7 +173,7 @@ export default async function handler(req, res) {
           // Keep the last good copy over an empty read
           if (!data.rows.length && cached) return { ...cached, complete: false };
           cached = data;
-          cachedKey = data.complete ? priceRefreshKey(Date.now()) : null;
+          cachedKey = data.complete ? refreshKey(Date.now()) : null;
           return data;
         })
         .finally(() => {
