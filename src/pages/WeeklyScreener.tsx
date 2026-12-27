@@ -5,7 +5,6 @@ import { AlertSection } from "@/components/alerts/AlertSection";
 import { ChartHint, StockChartRow, useChartToggle } from "@/components/alerts/StockChartRow";
 import { NoMatch, useStockSearch } from "@/components/alerts/StockSearch";
 import { getApiUrl } from "@/config/api";
-import { useAuth } from "@/context/AuthContext";
 
 type Row = {
     symbol: string;
@@ -38,7 +37,6 @@ const isNumeric = (s: string) => /^[-+₹]?\s*[\d,]*\.?\d+\s*[%x]?$/i.test(s);
 /** The latest week's stocks from the Weekly-Backtest workbook, with the latest price (admin only).
  *  embedded: shown as a section of the Alerts page rather than as its own page. */
 function WeeklyStocks({ embedded = false }: { embedded?: boolean }) {
-    const { user, isAdmin } = useAuth();
     const chart = useChartToggle();
     const search = useStockSearch();
     // Sheet order until the heading is clicked: highest first, then lowest first, then back to sheet order
@@ -46,12 +44,9 @@ function WeeklyStocks({ embedded = false }: { embedded?: boolean }) {
     const toggleSort = (col: string) =>
         setSort((s) => (s?.col !== col ? { col, dir: "desc" } : s.dir === "desc" ? { col, dir: "asc" } : null));
     const { data, isLoading, isError } = useQuery<WeeklyData>({
-        queryKey: ["weekly-screener", user?.uid],
-        enabled: !!user && isAdmin,
+        queryKey: ["weekly-screener"],
         queryFn: async () => {
-            // The server returns the data only to admins, so send the sign-in token
-            const token = await user!.getIdToken();
-            const res = await fetch(getApiUrl("/api/weekly-screener"), { headers: { Authorization: `Bearer ${token}` } });
+            const res = await fetch(getApiUrl("/api/weekly-screener"));
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             return res.json();
         },

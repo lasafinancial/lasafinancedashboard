@@ -5,8 +5,7 @@
 import { google } from 'googleapis';
 import { getGoogleCredentialsHelper } from './credentialsHelper.js';
 import { readEodCloses } from './accumulation-v2.js';
-import { parseDate, priceRefreshKey, readLivePrices } from './possible-trades.js';
-import { requireAdmin } from './requireAdmin.js';
+import { parseDate, priceCacheControl, priceRefreshKey, readLivePrices } from './possible-trades.js';
 
 const SHEET_ID = '1ZOBJbUIzlzacQXYZX8h9-Rhm_GSJIWIGbYXDFb37SgY';
 const TAB_GID = 426713145;
@@ -155,17 +154,23 @@ async function build() {
 // an evening scan shows up the same night.
 const EVENING_HOURS = [21, 22, 23];
 const HOUR_MS = 60 * 60 * 1000;
-const istHour = (now) => new Date(now + 5.5 * HOUR_MS).getUTCHours();
+const istMs = (now) => now + 5.5 * HOUR_MS;
+const istHour = (now) => new Date(istMs(now)).getUTCHours();
 
 export function refreshKey(now = Date.now()) {
   const h = istHour(now);
   return EVENING_HOURS.includes(h) ? `${priceRefreshKey(now)} ${h}h` : priceRefreshKey(now);
 }
 
+/** As the shared one, but a copy served in the hour before an evening read expires at that read */
+export function cacheControl(now = Date.now()) {
+  if (!EVENING_HOURS.includes(istHour(now) + 1)) return priceCacheControl(now);
+  return `public, s-maxage=${Math.max(60, Math.floor((HOUR_MS - (istMs(now) % HOUR_MS)) / 1000))}`;
+}
+
 export default async function handler(req, res) {
-  // Only admins get the data; this also keeps the response out of the CDN
-  if (!(await requireAdmin(req, res))) return;
   const now = Date.now();
+  res.setHeader('Cache-Control', cacheControl(now));
   if (cached && cachedKey === refreshKey(now)) return res.status(200).json(cached);
   try {
     if (!inFlight) {
@@ -182,9 +187,11 @@ export default async function handler(req, res) {
         });
     }
     const data = await inFlight;
+    if (!data.complete) res.setHeader('Cache-Control', 'public, s-maxage=60');
     return res.status(200).json(data);
   } catch (e) {
     console.error('[weekly-screener] Failed:', e.message);
+    res.setHeader('Cache-Control', 'no-store');
     if (cached) return res.status(200).json(cached);
     return res.status(500).json({ error: 'Weekly screener unavailable', message: e.message });
   }
