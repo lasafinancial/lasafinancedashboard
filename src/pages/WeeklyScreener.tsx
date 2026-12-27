@@ -5,11 +5,13 @@ import { AlertSection } from "@/components/alerts/AlertSection";
 import { ChartHint, StockChartRow, useChartToggle } from "@/components/alerts/StockChartRow";
 import { NoMatch, useStockSearch } from "@/components/alerts/StockSearch";
 import { getApiUrl } from "@/config/api";
+import { useAuth } from "@/context/AuthContext";
 
 type Row = {
     symbol: string;
     cells: string[];
-    sortValue: number | string | null;
+    /** Sortable column letter -> its value */
+    sortValues?: Record<string, number | string | null>;
     currentPrice: number | null;
     /** live: EOD 'current' tab; eod: latest EOD close; scan: the sheet's own close from the scan week */
     priceSource: "live" | "eod" | "scan" | null;
@@ -21,7 +23,7 @@ type WeeklyData = {
     columns: { col: string; label: string }[];
     symbolColumn: string;
     priceColumn: string;
-    sortColumn: string;
+    sortColumns?: string[];
     latestDate: string | null;
     nearBasePct?: number;
     rows: Row[];
@@ -36,14 +38,20 @@ const isNumeric = (s: string) => /^[-+₹]?\s*[\d,]*\.?\d+\s*[%x]?$/i.test(s);
 /** The latest week's stocks from the Weekly-Backtest workbook, with the latest price (admin only).
  *  embedded: shown as a section of the Alerts page rather than as its own page. */
 function WeeklyStocks({ embedded = false }: { embedded?: boolean }) {
+    const { user, isAdmin } = useAuth();
     const chart = useChartToggle();
     const search = useStockSearch();
     // Sheet order until the heading is clicked: highest first, then lowest first, then back to sheet order
-    const [sort, setSort] = useState<"desc" | "asc" | null>(null);
+    const [sort, setSort] = useState<{ col: string; dir: "desc" | "asc" } | null>(null);
+    const toggleSort = (col: string) =>
+        setSort((s) => (s?.col !== col ? { col, dir: "desc" } : s.dir === "desc" ? { col, dir: "asc" } : null));
     const { data, isLoading, isError } = useQuery<WeeklyData>({
-        queryKey: ["weekly-screener"],
+        queryKey: ["weekly-screener", user?.uid],
+        enabled: !!user && isAdmin,
         queryFn: async () => {
-            const res = await fetch(getApiUrl("/api/weekly-screener"));
+            // The server returns the data only to admins, so send the sign-in token
+            const token = await user!.getIdToken();
+            const res = await fetch(getApiUrl("/api/weekly-screener"), { headers: { Authorization: `Bearer ${token}` } });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             return res.json();
         },
@@ -57,13 +65,12 @@ function WeeklyStocks({ embedded = false }: { embedded?: boolean }) {
     const sorted = useMemo(() => {
         if (!sort) return all;
         return [...all].sort((a, b) => {
+            const va = a.sortValues?.[sort.col] ?? null;
+            const vb = b.sortValues?.[sort.col] ?? null;
             // Rows without a value always go last
-            if (a.sortValue === null || b.sortValue === null) return a.sortValue === b.sortValue ? 0 : a.sortValue === null ? 1 : -1;
-            const c =
-                typeof a.sortValue === "number" && typeof b.sortValue === "number"
-                    ? a.sortValue - b.sortValue
-                    : String(a.sortValue).localeCompare(String(b.sortValue));
-            return sort === "desc" ? -c : c;
+            if (va === null || vb === null) return va === vb ? 0 : va === null ? 1 : -1;
+            const c = typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb));
+            return sort.dir === "desc" ? -c : c;
         });
     }, [all, sort]);
     const rows = sorted.filter((r) => search.match(r.symbol, ...r.cells));
@@ -73,7 +80,6 @@ function WeeklyStocks({ embedded = false }: { embedded?: boolean }) {
     );
     // The chart hint goes in the stock column, or the first one if the stock isn't a shown column
     const hintCol = Math.max(0, columns.findIndex((c) => c.col === data?.symbolColumn));
-    const SortIcon = sort === "desc" ? ArrowDown : sort === "asc" ? ArrowUp : ArrowUpDown;
 
     const nearPct = data?.nearBasePct ?? 2;
     const body = isLoading ? (
@@ -100,17 +106,19 @@ function WeeklyStocks({ embedded = false }: { embedded?: boolean }) {
                             <tr>
                                 {columns.map((c, i) => {
                                     const align = right[i] ? "text-right" : "text-left";
-                                    if (c.col !== data.sortColumn) return <th key={c.col} className={`px-3 py-3 ${align}`}>{c.label}</th>;
+                                    if (!data.sortColumns?.includes(c.col)) return <th key={c.col} className={`px-3 py-3 ${align}`}>{c.label}</th>;
+                                    const dir = sort?.col === c.col ? sort.dir : null;
+                                    const SortIcon = dir === "desc" ? ArrowDown : dir === "asc" ? ArrowUp : ArrowUpDown;
                                     return (
                                         <th
                                             key={c.col}
                                             className={`px-3 py-3 ${align}`}
-                                            aria-sort={sort === "desc" ? "descending" : sort === "asc" ? "ascending" : "none"}
+                                            aria-sort={dir === "desc" ? "descending" : dir === "asc" ? "ascending" : "none"}
                                         >
                                             <button
                                                 type="button"
-                                                onClick={() => setSort((s) => (s === null ? "desc" : s === "desc" ? "asc" : null))}
-                                                className={`inline-flex items-center gap-1 uppercase tracking-widest hover:text-white ${sort ? "text-primary" : ""}`}
+                                                onClick={() => toggleSort(c.col)}
+                                                className={`inline-flex items-center gap-1 uppercase tracking-widest hover:text-white ${dir ? "text-primary" : ""}`}
                                             >
                                                 {c.label}
                                                 <SortIcon className="w-3 h-3 shrink-0" />
@@ -165,7 +173,7 @@ function WeeklyStocks({ embedded = false }: { embedded?: boolean }) {
                 title="Weekly Screener"
                 icon={CalendarRange}
                 badge={data?.latestDate ? `${formatDate(data.latestDate)} · ${all.length}` : undefined}
-                summary={`Latest scan week with the latest available price · green when within ${nearPct}% of base low · click F&O to sort`}
+                summary={`Latest scan week with the latest available price · green when within ${nearPct}% of base low · click OBV or F&O to sort`}
             >
                 {body}
             </AlertSection>

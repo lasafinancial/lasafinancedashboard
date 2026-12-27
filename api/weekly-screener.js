@@ -1,19 +1,20 @@
 // Weekly Screener (admin): a tab of the Weekly-Backtest workbook, found by its gid so a rename doesn't
-// break it. Shows columns B, C, E, F, G, H, J, V under the tab's own header names, for the latest week in
+// break it. Shows columns B, C, E, F, G, H, J, S, V under the tab's own header names, for the latest week in
 // the tab only. Column H's value is replaced by the latest price: the EOD workbook's 'current' tab,
 // else the latest EOD close, else the tab's own close from the scan week (marked as such).
 import { google } from 'googleapis';
 import { getGoogleCredentialsHelper } from './credentialsHelper.js';
 import { readEodCloses } from './accumulation-v2.js';
-import { parseDate, priceCacheControl, priceRefreshKey, readLivePrices } from './possible-trades.js';
+import { parseDate, priceRefreshKey, readLivePrices } from './possible-trades.js';
+import { requireAdmin } from './requireAdmin.js';
 
 const SHEET_ID = '1ZOBJbUIzlzacQXYZX8h9-Rhm_GSJIWIGbYXDFb37SgY';
 const TAB_GID = 426713145;
-const COLUMNS = ['B', 'C', 'E', 'F', 'G', 'H', 'J', 'V'];
+const COLUMNS = ['B', 'C', 'E', 'F', 'G', 'H', 'J', 'S', 'V'];
 const PRICE_COLUMN = 'H';
 const BASE_LOW_COLUMN = 'J';
 const NEAR_BASE_PCT = 2; // rows whose current price is this close to the base low, above or below, are flagged
-const SORT_COLUMN = 'V';
+const SORT_COLUMNS = ['S', 'V']; // obv_pos_52w, fno
 const LAST_COLUMN = 'V';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -48,10 +49,9 @@ const isoDay = (ms) => new Date(ms).toISOString().slice(0, 10);
 
 /** Tab values (as shown, and raw) -> column labels and the latest week's rows, in sheet order */
 export function parseWeekly(shown, raw, now = Date.now()) {
-  const sortIdx = colIdx(SORT_COLUMN);
   // Header: the first row with text in both the first and last shown columns (skips any title rows)
   const isText = (v) => str(v) !== '' && !/\d/.test(str(v).replace(/[A-Za-z].*/, ''));
-  const found = shown.slice(0, 20).findIndex((r) => isText(r?.[colIdx(COLUMNS[0])]) && isText(r?.[sortIdx]));
+  const found = shown.slice(0, 20).findIndex((r) => isText(r?.[colIdx(COLUMNS[0])]) && isText(r?.[colIdx(LAST_COLUMN)]));
   const headerRow = Math.max(0, found);
   const header = shown[headerRow] || [];
   const data = shown
@@ -79,14 +79,21 @@ export function parseWeekly(shown, raw, now = Date.now()) {
   const week = dated.filter((r) => weekStart(r.dateMs) === weekStart(latest));
   // Sort by number when every filled cell is one, else as text (e.g. the YES / NO of 'fno')
   const toNum = (v) => (typeof v === 'number' ? v : Number(str(v).replace(/[₹,%\s]/g, '') || NaN));
-  const numeric = week.every((r) => !str(r.raw[sortIdx]) || Number.isFinite(toNum(r.raw[sortIdx])));
+  const numeric = Object.fromEntries(
+    SORT_COLUMNS.map((c) => [c, week.every((r) => !str(r.raw[colIdx(c)]) || Number.isFinite(toNum(r.raw[colIdx(c)])))])
+  );
+  const sortValue = (r, c) => {
+    const i = colIdx(c);
+    if (!str(r.raw[i])) return null;
+    return numeric[c] ? toNum(r.raw[i]) : str(r.cells[i]).toUpperCase();
+  };
   const rows = week.map((r) => ({
     symbol: cleanSymbol(r.cells[symbolIdx]),
     scanClose: toNum(r.raw[colIdx(PRICE_COLUMN)]) || null,
     scanDate: isoDay(r.dateMs),
     baseLow: toNum(r.raw[colIdx(BASE_LOW_COLUMN)]) || null,
     cells: COLUMNS.map((c) => str(r.cells[colIdx(c)])),
-    sortValue: !str(r.raw[sortIdx]) ? null : numeric ? toNum(r.raw[sortIdx]) : str(r.cells[sortIdx]).toUpperCase(),
+    sortValues: Object.fromEntries(SORT_COLUMNS.map((c) => [c, sortValue(r, c)])),
   }));
 
   return {
@@ -130,7 +137,7 @@ async function build() {
     tab,
     ...parsed,
     priceColumn: PRICE_COLUMN,
-    sortColumn: SORT_COLUMN,
+    sortColumns: SORT_COLUMNS,
     // Without the 'current' tab's prices, or with an empty tab (mid-rewrite), read again soon
     complete: rows.length > 0 && Object.keys(live).length > 0,
     nearBasePct: NEAR_BASE_PCT,
@@ -148,23 +155,17 @@ async function build() {
 // an evening scan shows up the same night.
 const EVENING_HOURS = [21, 22, 23];
 const HOUR_MS = 60 * 60 * 1000;
-const istMs = (now) => now + 5.5 * HOUR_MS;
-const istHour = (now) => new Date(istMs(now)).getUTCHours();
+const istHour = (now) => new Date(now + 5.5 * HOUR_MS).getUTCHours();
 
 export function refreshKey(now = Date.now()) {
   const h = istHour(now);
   return EVENING_HOURS.includes(h) ? `${priceRefreshKey(now)} ${h}h` : priceRefreshKey(now);
 }
 
-/** As the shared one, but a copy served in the hour before an evening read expires at that read */
-export function cacheControl(now = Date.now()) {
-  if (!EVENING_HOURS.includes(istHour(now) + 1)) return priceCacheControl(now);
-  return `public, s-maxage=${Math.max(60, Math.floor((HOUR_MS - (istMs(now) % HOUR_MS)) / 1000))}`;
-}
-
 export default async function handler(req, res) {
+  // Only admins get the data; this also keeps the response out of the CDN
+  if (!(await requireAdmin(req, res))) return;
   const now = Date.now();
-  res.setHeader('Cache-Control', cacheControl(now));
   if (cached && cachedKey === refreshKey(now)) return res.status(200).json(cached);
   try {
     if (!inFlight) {
@@ -181,11 +182,9 @@ export default async function handler(req, res) {
         });
     }
     const data = await inFlight;
-    if (!data.complete) res.setHeader('Cache-Control', 'public, s-maxage=60');
     return res.status(200).json(data);
   } catch (e) {
     console.error('[weekly-screener] Failed:', e.message);
-    res.setHeader('Cache-Control', 'no-store');
     if (cached) return res.status(200).json(cached);
     return res.status(500).json({ error: 'Weekly screener unavailable', message: e.message });
   }
